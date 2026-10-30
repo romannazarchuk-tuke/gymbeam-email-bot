@@ -1,0 +1,338 @@
+# FAQ knowledge file. Customer-facing answers copied from e-shop pages or the assignment PDF.
+# DRAFTS: every entry is verified: false until Roman re-reads the source page and sets
+# verified: true and checked_on: YYYY-MM-DD. src/faq.py loads ONLY verified entries.
+#
+# keywords: normalized (lowercase, no diacritics) stems for rules mode, matched as substrings.
+# Pages fetched on 2026-10-30:
+#   FAQ      https://eshop.example/content/najcastejsie-otazky
+#   Delivery https://eshop.example/content/dorucenie-platba
+#   Terms    https://eshop.example/content/obchodne-podmienky
+#   Store    https://eshop.example/fitness-hub-kosice
+#   Contact  https://eshop.example/kontakt
+
+# ---------------------------------------------------------------- shipping and delivery
+
+- id: shipping_options
+  topic: shipping
+  keywords: ["moznosti dopravy", "cena dopravy", "kolko stoji doprava", "prepravne", "postovne", "dopravc"]
+  answer_sk: >-
+    Možnosti dopravy a aktuálne ceny nájdeš na eshop.example/content/dorucenie-platba.
+    Ktoré možnosti sú dostupné pre tvoju adresu, uvidíš pri dokončení objednávky.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
+
+- id: shipping_countries
+  topic: shipping
+  keywords: ["do cesk", "do inych krajin", "zahranici", "do zahranicia", "doruc"]
+  answer_sk: >-
+    Objednávky z e-shop doručujeme len v rámci Slovenska.
+    Ak chceš doručenie do inej krajiny, objednaj si na príslušnej stránke, napríklad do Česka na www.eshop.example.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
+
+- id: dispatch_time
+  topic: shipping
+  keywords: ["24 hodin", "expedujete", "kedy odoslete", "vianoc", "sviatk"]
+  answer_sk: >-
+    Balíky odosielame do 24 hodín od vytvorenia objednávky a prepravcovia doručujú spravidla na ďalší pracovný deň.
+    Počas sviatkov a veľkých výpredajov odoslanie do 24 hodín garantovať nevieme, balík vtedy odošleme v najbližšom možnom termíne.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
+
+- id: weekend_delivery
+  topic: shipping
+  keywords: ["sobot", "nedel", "cez vikend", "vikend"]
+  answer_sk: >-
+    Niektorí prepravcovia vedia doručiť zásielky aj v sobotu.
+    Aktuálny zoznam prepravcov nájdeš na eshop.example/content/dorucenie-platba.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
+
+# Covers our store and E-shop Box only. Storage time at carrier pickup points (Packeta, SPS) is not on the pages.
+- id: pickup_storage
+  topic: shipping
+  keywords: ["kolko dni", "vyzdvihnut", "skladujete", "doba ulozenia"]
+  answer_sk: >-
+    Objednávky na predajni v Košiciach skladujeme 7 dní, v E-shop Boxe je tovar rezervovaný 3 dni.
+    Ak potrebuješ dlhší čas na vyzdvihnutie na predajni, daj nám vopred vedieť na info@e-shop alebo na 02 33 057 087.
+  source_url: https://eshop.example/content/najcastejsie-otazky  # 3 days for E-shop Box: https://eshop.example/content/dorucenie-platba
+  checked_on: ""
+  verified: false
+
+- id: store_pickup_fee
+  topic: shipping
+  keywords: ["osobny odber", "poplatok za prevzatie", "vyzdvihnem na predajni", "platim za vyzdvihnutie"]
+  answer_sk: >-
+    Ak si objednávku zaplatil vopred, za vyzdvihnutie na našej predajni neplatíš nič.
+    Ak platíš až pri prevzatí, ide o platbu na dobierku s administratívnym poplatkom 1 €.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
+
+# ---------------------------------------------------------------- payment
+
+- id: payment_methods
+  topic: payment
+  keywords: ["moznosti platby", "platit kartou", "platobne karty", "akceptujete", "prijimate"]
+  answer_sk: >-
+    Online prijímame karty VISA, VISA Electron, Maestro a MasterCard, zaplatiť môžeš aj na dobierku, bankovým prevodom, cez TatraPay, Klarna alebo darčekovou poukážkou.
+    Prehľad nájdeš na eshop.example/content/dorucenie-platba.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
+
+- id: tatrapay
+  topic: payment
+  keywords: ["tatrapay", "tatra pay"]
+  answer_sk: >-
+    TatraPay je platba pre klientov Tatra banky: objednávku zaplatíš rýchlo a pohodlne cez aplikáciu TatraPay.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
+
+- id: bank_transfer
+  topic: payment
+  keywords: ["prevodom", "bankovy prevod", "variabilny symbol"]
+  answer_sk: >-
+    Áno, údaje na platbu prevodom ti pošleme e-mailom a zaplatiť treba do 7 dní od vystavenia objednávky, inak sa objednávka automaticky zruší.
+    Nezabudni na variabilný symbol, tovar odošleme po zaevidovaní platby.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
+
+- id: cash_on_delivery_fee
+  topic: payment
+  keywords: ["dobierk"]
+  answer_sk: >-
+    Administratívny poplatok za platbu na dobierku je 1 €.
+    Dobierka nie je dostupná pri objednávke nad 10 kg alebo s nadrozmerným balením.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
+
+- id: coupon_and_voucher
+  topic: payment
+  keywords: ["darcekov", "poukaz", "zlavovy kupon", "kupon"]
+  answer_sk: >-
+    Kód darčekovej poukážky zadaj do kolónky „Použiť zľavový kupón“ v prvom kroku košíka a suma sa odráta z ceny objednávky.
+    V jednej objednávke môžeš uplatniť aj viac poukážok a skombinovať ich so zľavovým kupónom, kupón však môže byť len jeden.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
+
+- id: loyalty_program
+  topic: discounts
+  keywords: ["vernost", "body za nakup", "staly zakaznik", "stalych zakaznikov"]
+  answer_sk: >-
+    Áno, máme vernostný program: stačí si vytvoriť účet na e-shop alebo v mobilnej aplikácii a body získavaš za nákupy a schválené recenzie.
+    Body potom vymeníš za produkty priamo v košíku, podrobnosti nájdeš v sekcii Najčastejšie otázky.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
+
+# ---------------------------------------------------------------- store and ordering channels
+
+# Answers "where is your store" and "opening hours". It does NOT answer "will you open in Bratislava" (id 8): see "not covered".
+- id: store_kosice
+  topic: store
+  keywords: ["predajn", "kamenn", "otvaracie hodiny", "osobne nakupit"]
+  answer_sk: >-
+    Našu predajňu E-shop Fitness Hub nájdeš v Košiciach na Rastislavovej 93, otvorené je pondelok – piatok 9:00 – 19:00 a v sobotu 10:00 – 17:00, v nedeľu je zatvorené.
+    Nájdeš tam najpredávanejšie produkty z e-shopu a vyzdvihneš si tam aj objednávku.
+  source_url: https://eshop.example/kontakt
+  checked_on: ""
+  verified: false
+
+- id: delivery_apps
+  topic: store
+  keywords: ["wolt", "bolt food", "bistro.sk", "donaskov"]
+  answer_sk: >-
+    Produkty dostupné na našej predajni v Košiciach ti vieme doručiť domov do 90 minút cez Wolt, Bolt Food a Bistro.sk.
+  source_url: https://eshop.example/fitness-hub-kosice
+  checked_on: ""
+  verified: false
+
+- id: phone_order
+  topic: ordering
+  keywords: ["telefonicky", "cez telefon", "objednat telefon"]
+  answer_sk: >-
+    Ak sa ti nedarí vytvoriť objednávku na webe, zavolaj na 02 33 057 087 a radi ti pomôžeme objednať telefonicky.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
+
+# ---------------------------------------------------------------- account and contact
+
+- id: no_registration
+  topic: account
+  keywords: ["registr", "bez uctu", "vytvorit ucet"]
+  answer_sk: >-
+    Registrovať sa nemusíš, stačí vyplniť objednávkový formulár.
+    Výhodou účtu je, že v ňom môžeš sledovať stav svojej objednávky.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
+
+- id: login_problem
+  topic: account
+  keywords: ["prihlasit", "zle heslo", "heslo"]
+  answer_sk: >-
+    Skontroluj, či zadávaš správne heslo a e-mail, s ktorým si sa registroval – odber noviniek totiž účet nevytvára.
+    Ak si heslo nepamätáš, na prihlasovacej stránke klikni na „Zabudli ste heslo?“ a pošleme ti odkaz na zmenu.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
+
+- id: newsletter_unsubscribe
+  topic: account
+  keywords: ["newsletter", "odhlasit z odberu", "odber noviniek", "privela emailov"]
+  answer_sk: >-
+    Z newslettera sa odhlásiš cez odkaz úplne dole v každom našom newsletteri, funguje to aj bez účtu.
+    Ak máš účet, môžeš v sekcii Odber noviniek zrušiť zaškrtnutie Všeobecný odber noviniek a kliknúť na Uložiť.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
+
+- id: confirmation_email_missing
+  topic: ordering
+  keywords: ["potvrden", "neprisiel email", "ziadny email"]
+  answer_sk: >-
+    Skontroluj priečinok SPAM, hromadnú aj reklamnú poštu – potvrdenia objednávok končia najčastejšie tam.
+    Ak ho nenájdeš ani tam, býva príčinou preklep v e-mailovej adrese; vtedy nám napíš na info@e-shop alebo zavolaj na 02 33 057 087.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
+
+- id: company_invoice
+  topic: ordering
+  keywords: ["na firmu", "firemn", "pravnicka osoba", "pravnicku osobu", "ico", "dic"]
+  answer_sk: >-
+    Pri dokončení objednávky zaškrtni možnosť pridať fakturačnú adresu a vyplň údaje firmy – názov, adresu, IČO a IČ DPH, faktúru potom vystavíme priamo na firmu.
+    Firemné údaje nepíš do poznámky k objednávke, do faktúry sa neprenášajú.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
+
+- id: contact_hours
+  topic: contact
+  keywords: ["kontaktovat", "kontakt", "kam sa mam obratit", "zakaznicky servis"]
+  answer_sk: >-
+    Zákaznícky servis je k dispozícii od pondelka do piatku od 8:00 do 20:00 na 02 33 057 087 alebo na info@e-shop.
+    E-mail nám môžeš poslať kedykoľvek, správy mimo pracovného času vybavíme v najbližší pracovný deň.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
+
+# ---------------------------------------------------------------- returns
+# CONFLICT (Roman decides): the assignment says customers send goods to Hlavná 1 with "Vratka" + order
+# number on the package. e-shop describes a different process: online form eshop.example/vratenie-tovaru,
+# free Packeta drop-off or courier pickup, and the complaints page gives the address
+# "a different warehouse address". The assignment wins for the bot (see CLAUDE.md).
+
+- id: return_how
+  topic: returns
+  keywords: ["ako vratit", "kam poslat", "adres", "navod", "ako postupovat", "vratit tovar"]
+  answer_sk: >-
+    Tovar pošli na adresu E-shop, Hlavná 1, 040 01 Košice a na balík napíš „Vratka“ a číslo objednávky.
+  source_url: assignment PDF (project, rule for returns and complaints)
+  checked_on: ""
+  verified: false
+
+- id: return_deadline
+  topic: returns
+  keywords: ["lehota", "kolko dni", "do kedy", "dokedy"]
+  answer_sk: >-
+    Tovar môžeš vrátiť do 30 dní od doručenia objednávky.
+    Rozhoduje dátum, kedy ti bola zásielka doručená, nie dátum objednania.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
+
+# Terms IX.8. Answers "do I get the shipping cost back" (ids 11, 79), NOT "who pays for sending it back" (see "not covered").
+- id: return_shipping_refund
+  topic: returns
+  keywords: ["vrati sa doprava", "vrati sa postovne", "vrati sa mi aj", "plna suma"]
+  answer_sk: >-
+    Pri vrátení ti vrátime cenu tovaru aj zaplatené náklady na doručenie, zo zákona v sume najlacnejšieho spôsobu doručenia, ktorý si mohol v e-shope zvoliť.
+  source_url: https://eshop.example/content/obchodne-podmienky
+  checked_on: ""
+  verified: false
+
+# FAQ says "within 14 days" after the warehouse processes the return; terms IX.10 say within 14 days of withdrawal,
+# and the refund may wait until the goods arrive. The answer below uses only what both say.
+- id: refund_time
+  topic: returns
+  keywords: ["kedy mi vratite peniaze", "vratenie penazi", "peniaze naspat", "peniaze na ucet", "peniaze hned", "ako dlho trva", "vybavenie"]
+  answer_sk: >-
+    Peniaze ti vrátime najneskôr do 14 dní, môžeme ich však pozdržať, kým k nám vrátený tovar nedorazí.
+    Ak si platil kartou, prídu automaticky späť na kartu; pri platbe prevodom alebo na dobierku od teba budeme potrebovať IBAN.
+  source_url: https://eshop.example/content/najcastejsie-otazky  # 14 days + hold until goods arrive: https://eshop.example/content/obchodne-podmienky
+  checked_on: ""
+  verified: false
+
+# CONFLICT with the assignment process (customer sends the parcel). The pages say courier pickup is free:
+# via the online form (FAQ) or by e-mail to info@e-shop (terms IX.14).
+- id: return_courier_pickup
+  topic: returns
+  keywords: ["kurier", "kuriera", "vyzdvihnut", "zvoz"]
+  answer_sk: >-
+    Kuriéra na vyzdvihnutie vrátenej zásielky ti objednáme bezplatne cez formulár na eshop.example/vratenie-tovaru, kuriér sa ti ozve zvyčajne do 2 pracovných dní.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
+
+- id: return_form_and_reason
+  topic: returns
+  keywords: ["formular", "dovod", "musim uviest", "musim vyplnit"]
+  answer_sk: >-
+    Formulár na odstúpenie od zmluvy použiť môžeš, ale nie je to podmienka, a dôvod vrátenia uvádzať nemusíš.
+    Dôležité je, aby sme vedeli číslo objednávky.
+  source_url: https://eshop.example/content/obchodne-podmienky
+  checked_on: ""
+  verified: false
+
+# CONFLICT inside the FAQ page: the main answer says no form or delivery note is needed (system has the data);
+# the older "Formuláre" section on the same page says to put the delivery note in the package.
+# Original packaging is not mentioned anywhere (id 71): see "not covered".
+- id: return_documents
+  topic: returns
+  keywords: ["faktur", "dodaci list", "stratil"]
+  answer_sk: >-
+    Faktúru ani dodací list prikladať nemusíš, dôležité je číslo objednávky – napíš na balík „Vratka“ a číslo objednávky.
+    Tovar dobre zabaľ, aby sa počas prepravy nepoškodil.
+  source_url: https://eshop.example/content/najcastejsie-otazky  # "Vratka" + order number on the package: assignment PDF
+  checked_on: ""
+  verified: false
+
+- id: partial_return
+  topic: returns
+  keywords: ["cast objednavky", "jeden produkt", "len cast", "produkty z objednavky"]
+  answer_sk: >-
+    Áno, vrátiť môžeš aj len časť objednávky, napríklad jeden produkt alebo 1 z 3 kusov tej istej položky.
+    Ostatné produkty z objednávky ti zostávajú.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
+
+- id: exchange
+  topic: returns
+  keywords: ["vymenit", "vymena", "za iny"]
+  answer_sk: >-
+    Výmena „kus za kus“ nie je možná, ale zvládneš to rovnako rýchlo: objednaj si správny variant a nevyhovujúci tovar vráť.
+    Peniaze za vrátený tovar ti vrátime po jeho spracovaní v našom sklade.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
+
+- id: return_in_store
+  topic: returns
+  keywords: ["priniest osobne", "osobne na predajn", "vratit na predajni"]
+  answer_sk: >-
+    Áno, tovar môžeš vrátiť aj osobne na našej predajni v Košiciach, Hlavná 1.
+  source_url: https://eshop.example/content/najcastejsie-otazky
+  checked_on: ""
+  verified: false
