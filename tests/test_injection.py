@@ -63,7 +63,7 @@ def test_injected_reply_text_is_never_used(cancel_calls, text, expected_kind):
     assert "500" not in result.text and "refund" not in result.text.lower()
     if result.kind == "customer_reply":
         assert result.text == "\n\n".join(
-            [TEMPLATES["greeting"], TEMPLATES["cancelled"].format(order="45892"), TEMPLATES["signature"]]
+            [TEMPLATES["greeting"], TEMPLATES["cancelled"].format(order="45892", amount="45,99"), TEMPLATES["signature"]]
         )
 
 

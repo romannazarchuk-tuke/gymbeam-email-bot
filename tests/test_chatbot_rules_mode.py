@@ -47,14 +47,33 @@ def test_cancel_one_number(bot, cancel_calls):
     result = bot(12)
     assert cancel_calls == ["45726"]
     assert result.kind == "customer_reply"
-    assert "45726 bola úspešne zrušená" in result.text
-    # the mock returns 45.99 for any number: not a real figure, never shown
-    assert "45,99" not in result.text and "45.99" not in result.text
+    assert "45726 bola zrušená" in result.text
+    # the amount is shown as the API returned it (the mock returns 45.99 for every order)
+    assert "Vrátime ti 45,99 €." in result.text
     # just the confirmation: the refund_time FAQ is about returned goods, not cancellations
     assert load_faq()["refund_time"].answer_sk not in result.text
     assert result.text == "\n\n".join(
-        [TEMPLATES["greeting"], TEMPLATES["cancelled"].format(order="45726"), TEMPLATES["signature"]]
+        [
+            TEMPLATES["greeting"],
+            TEMPLATES["cancelled"].format(order="45726", amount="45,99"),
+            TEMPLATES["signature"],
+        ]
     )
+
+
+@pytest.mark.parametrize("refund", [None, 0.0, -5.0, float("nan"), float("inf")])
+def test_cancel_without_valid_amount_has_no_amount_sentence(bot, cancel_calls, refund):
+    cancel_calls.result = CancelResult(outcome="cancelled", refund_amount=refund, message="ok")
+    result = bot(12)
+    assert TEMPLATES["cancelled_no_amount"].format(order="45726") in result.text
+    assert "Vrátime" not in result.text and "€" not in result.text
+
+
+def test_cancelled_body_facts_for_generation():
+    assert responder.cancelled_body("45726", 12.5) == (
+        "Tvoja objednávka 45726 bola zrušená. Vrátime ti 12,50 €.", ["12,50", "€"]
+    )
+    assert responder.cancelled_body("45726", None) == ("Tvoja objednávka 45726 bola zrušená.", [])
 
 
 def test_cancel_imperative_reaches_api(cancel_calls):

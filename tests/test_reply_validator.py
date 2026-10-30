@@ -109,6 +109,14 @@ def test_complaint_missing_order_number():
     assert check("complaint", body) == [f"missing:order:{ORDER}"]
 
 
+def test_cancelled_refund_amount_from_facts():
+    body = f"Hotovo, objednávku {ORDER} sme zrušili. Vrátime ti 45,99 €."
+    assert check("cancelled", body, facts=["45,99", "€"]) == []
+    other = body.replace("45,99", "50,00")
+    assert check("cancelled", other, facts=["45,99", "€"]) == ["invented_number:50.00"]
+    assert check("cancelled", body) == ["invented_number:45.99"]  # no facts -> no amount allowed
+
+
 def test_cancelled_missing_zrus():
     body = f"Hotovo, tvoju objednávku {ORDER} sme práve vybavili podľa tvojho želania."
     assert check("cancelled", body) == ["missing:zruš"]

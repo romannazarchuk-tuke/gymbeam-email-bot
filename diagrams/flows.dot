@@ -39,7 +39,7 @@ digraph flows {
     c_word   [label="Explicit cancel word?\n(zruš*, storn*)\nthe LLM label alone never cancels"];
     c_noword [label="ESCALATE: cancel without\nan explicit cancel word", fillcolor="#f4c7c3"];
     c_api    [label="POST orders API\n{\"order_number\": \"...\"}\noutcome from JSON body only", fillcolor="#c9daf8"];
-    c_ok     [label="REPLY: order cancelled\n(refund amount never shown)", fillcolor="#c6e9c4"];
+    c_ok     [label="REPLY: order cancelled\n+ refund amount from the API", fillcolor="#c6e9c4"];
     c_status [label="current_status known\nand non-cancellable?"];
     c_not    [label="REPLY: cannot cancel, status +\nreturn: Hlavná 1, Košice,\n\"Vratka\" + order number", fillcolor="#c6e9c4"];
     c_odd    [label="ESCALATE: unexpected\nstatus from the API", fillcolor="#f4c7c3"];

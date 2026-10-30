@@ -4,6 +4,7 @@ Every customer-facing text is a template from TEMPLATES or a verified FAQ answer
 The LLM only classifies and picks an FAQ id; it never writes text for the customer.
 """
 
+import math
 import re
 from functools import lru_cache
 from typing import Literal
@@ -30,7 +31,8 @@ TEMPLATES: dict[str, str] = {
     "ask_order_number": (
         "So zrušením objednávky ti pomôžem. Napíš mi, prosím, číslo objednávky, ktorú chceš zrušiť."
     ),
-    "cancelled": "Tvoja objednávka {order} bola úspešne zrušená.",
+    "cancelled": "Tvoja objednávka {order} bola zrušená. Vrátime ti {amount} €.",
+    "cancelled_no_amount": "Tvoja objednávka {order} bola zrušená.",
     "not_cancellable": (
         "Objednávku {order} už nie je možné zrušiť. Aktuálny stav: {status}.\n"
         "Tovar nám môžeš po doručení vrátiť: pošli ho na adresu " + RETURN_ADDRESS
@@ -167,6 +169,20 @@ def _llm_faq(subject: str, text: str, entries: dict[str, FaqEntry]) -> tuple[Faq
     return (entries[faq_id] if faq_id else None), None
 
 
+def format_amount(amount: float) -> str:
+    """Slovak money format: 45.99 -> '45,99'."""
+    return f"{amount:.2f}".replace(".", ",")
+
+
+def cancelled_body(order: str, refund_amount: float | None) -> tuple[str, list[str]]:
+    """(template body, facts for a generated body). The amount comes only from the API's success body;
+    the mock returns 45.99 for every order. Missing, zero or non-finite amount -> no amount sentence."""
+    if refund_amount is not None and math.isfinite(refund_amount) and refund_amount > 0:
+        amount = format_amount(refund_amount)
+        return TEMPLATES["cancelled"].format(order=order, amount=amount), [amount, "€"]
+    return TEMPLATES["cancelled_no_amount"].format(order=order), []
+
+
 def _cancellation(category: Category, flags: Flags, normalized: str) -> BotResult:
     if not flags.order_numbers:
         return _reply([TEMPLATES["ask_order_number"]], category, "no order number", flags)
@@ -181,8 +197,8 @@ def _cancellation(category: Category, flags: Flags, normalized: str) -> BotResul
     result = cancel_order(order)
     if result.outcome == "cancelled":
         # No refund_time FAQ here: it was verified for returned goods, not for cancellations.
-        body = [TEMPLATES["cancelled"].format(order=order)]
-        return _reply(body, category, "cancelled via orders API", flags)
+        body, _facts = cancelled_body(order, result.refund_amount)
+        return _reply([body], category, "cancelled via orders API", flags)
     if result.outcome == "not_cancellable":
         info = STATUS_SK.get(result.current_status or "")
         if info is None or info.cancellable:

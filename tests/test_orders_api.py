@@ -84,6 +84,21 @@ def test_success(api):
     assert result.message == "Objednávka bola úspešne zrušená"
 
 
+@pytest.mark.parametrize("refund", ["45.99", True, None, [45.99]], ids=["string", "bool", "null", "list"])
+def test_success_with_non_number_refund_has_no_amount(api, refund):
+    api.response = FakeResponse(200, {**SUCCESS, "refund_amount": refund})
+    result = cancel_order("45892")
+    assert result.outcome == "cancelled"
+    assert result.refund_amount is None
+
+
+def test_success_without_refund_field_has_no_amount(api):
+    api.response = FakeResponse(200, {k: v for k, v in SUCCESS.items() if k != "refund_amount"})
+    result = cancel_order("45892")
+    assert result.outcome == "cancelled"
+    assert result.refund_amount is None
+
+
 def test_request_format(api):
     api.response = FakeResponse(200, SUCCESS)
     cancel_order("45892")

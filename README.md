@@ -112,7 +112,7 @@ I tested the live mock endpoint on 2026-10-30. It differs from the assignment's 
 - Answers are **stable per number**: repeated calls with the same number give the same result. `cancelled_at` is the time of the call.
 - Numbers outside the assignment's examples also get outcomes: 45726 → success, 66481 and 53268 → not cancellable (`received`), 12345 → not found.
 - **69743** returns `ORDER_NOT_CANCELLABLE` with `current_status: pending_payment`, although the assignment lists it as a successful cancellation and `pending_payment` as cancellable. The bot treats this as an unexpected status and escalates it to an agent (`test_pending_payment_not_cancellable_is_escalated` in `tests/test_orders_api.py`).
-- Every success had `refund_amount` 45.99, for different orders. The amount is not order-specific, so the bot never shows it.
+- Every success had `refund_amount` 45.99, for different orders. This is a property of the mock: the bot shows the amount as the API returns it (see "Design decisions").
 
 Therefore `src/orders_api.py` decides the outcome **from the JSON body only** (`status`, `error_code`). The documented 400/404/401 codes are still mapped, in case the endpoint is fixed. `tests/test_orders_api.py` covers both the observed (200 + error body) and the documented status codes. Timeout, 5xx, a non-JSON or unexpected body → error → escalated to an agent.
 
@@ -204,7 +204,7 @@ tests/test_injection.py  prompt injection against the cancellation
 
   `tests/test_injection.py` patches the LLM to always answer `order_cancellation`, as if an injection worked. Removing check 4 makes 2 of its tests fail (checked: 2 failed, 109 passed).
 - **No automatic retry of the cancel POST.** In a real system cancellation is not idempotent: after a timeout we do not know whether it happened, so the bot escalates.
-- **The refund amount is never shown.** The mock returned 45.99 for every successful cancellation, for different orders, so the amount is not order-specific.
+- **The refund amount comes from the orders API.** The API is the source of truth for the order, so after a successful cancellation the reply says "Vrátime ti 45,99 €." with the API's `refund_amount` in Slovak format. The amount is shown only for `"status": "success"` and a positive number; otherwise the reply only confirms the cancellation. The mock returns 45.99 for every order; a real API would return the real amount.
 - **Escalate when unsure.** Rules that are unsure, LLM errors, an unexpected API status, a repeat complaint ("tretíkrát", "znova"), a question with no verified FAQ answer → an agent message with the reason.
 - **Secrets.** Keys only from `.env`. Exceptions from `requests` contain the URL with `?api_key=…`, so they are never forwarded; LLM errors report only the exception class name.
 
