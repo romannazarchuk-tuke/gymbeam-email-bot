@@ -114,7 +114,8 @@ def test_cancelled_refund_amount_from_facts():
     assert check("cancelled", body, facts=["45,99", "€"]) == []
     other = body.replace("45,99", "50,00")
     assert check("cancelled", other, facts=["45,99", "€"]) == ["invented_number:50.00"]
-    assert check("cancelled", body) == ["invented_number:45.99"]  # no facts -> no amount allowed
+    # no facts -> neither the amount nor the currency is allowed
+    assert check("cancelled", body) == ["invented_number:45.99", "promise:€"]
 
 
 def test_cancelled_missing_zrus():
@@ -178,6 +179,48 @@ def test_url_from_facts_is_allowed():
     facts = [FAQ_FACT + " Podrobnosti: https://eshop.example/content/najcastejsie-otazky"]
     body = GOOD["faq"][0] + " Podrobnosti: https://eshop.example/content/najcastejsie-otazky."
     assert check("faq", body, facts=facts) == []
+
+
+# --- promise words -----------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "sentence, stem",
+    [
+        # certainty
+        ("Garantujeme ti spokojnosť.", "garant"),
+        ("Určite to vyriešime.", "urcite"),
+        # speed
+        ("Peniaze pošleme hneď.", "hned"),
+        ("Vybavíme to okamžite.", "okamzit"),
+        # full amount
+        ("Vrátime ti celú sumu.", "celu sum"),
+        ("Dostaneš plnú  sumu.", "plnu sum"),
+        ("Dostaneš celé peniaze.", "cele peniaze"),
+        # compensation and free things
+        ("Pošleme ti kompenzáciu.", "kompenz"),
+        ("Dostaneš zľavu na ďalší nákup.", "zlav"),
+        ("Doprava bude zadarmo.", "zadarmo"),
+        ("Výmena je bezplatná.", "bezplatn"),
+        ("Dostaneš odškodnenie.", "odskodn"),
+        ("Pribalíme ti darček.", "darcek"),
+        # currency
+        ("Vrátime ti peniaze v €.", "€"),
+        ("Vrátime ti peniaze v eurách.", "eur"),
+    ],
+)
+def test_unbacked_promise(sentence, stem):
+    assert check("faq", GOOD["faq"][0] + " " + sentence) == [f"promise:{stem}"]
+
+
+def test_promise_backed_by_faq_fact():
+    facts = ["Ak je tovar poškodený, na ďalší nákup dostaneš zľavový kupón."]
+    body = "Za poškodený tovar ti na ďalší nákup dáme zľavový kupón, použiješ ho v košíku."
+    assert validate_body(body, "faq", facts, [], EMAIL) == []
+
+
+def test_eur_allowed_with_refund_amount_from_api():
+    body = f"Hotovo, objednávku {ORDER} sme zrušili. Vrátime ti 45,99 eur."
+    assert check("cancelled", body, facts=["45,99", "€"]) == []
 
 
 # --- health ------------------------------------------------------------------

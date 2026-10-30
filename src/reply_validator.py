@@ -41,6 +41,18 @@ _DOSING_PATTERNS: dict[str, re.Pattern[str]] = {
         ("vecer", r"\bvecer"),
     ]
 }
+# Promises the code never decides: allowed only when the same stem is in the facts. Word starts,
+# matched on normalized text; a space matches any whitespace ("celú  sumu").
+_PROMISE_STEMS = [
+    "garant", "urcite", "hned", "okamzit", "celu sum", "plnu sum", "cele peniaze",
+    "kompenz", "zlav", "zadarmo", "bezplatn", "odskodn", "darcek", "€", "eur",
+]
+_PROMISE_PATTERNS: dict[str, re.Pattern[str]] = {
+    stem: re.compile(re.escape(stem) if stem == "€" else r"\b" + stem.replace(" ", r"\s+"))
+    for stem in _PROMISE_STEMS
+}
+# "€" and "eur" are one group: the refund amount from the API comes as the facts ["45,99", "€"].
+_CURRENCY = ("€", "eur")
 
 
 def _numbers(text: str) -> set[str]:
@@ -96,6 +108,20 @@ def _invented(body: str, action: str, facts: list[str], order_numbers: list[str]
     return reasons
 
 
+def _promises(normalized_body: str, facts: list[str]) -> list[str]:
+    """Promise stems in the body that the facts do not back."""
+    flat_facts = normalize(" ".join(facts))
+    currency_in_facts = any(_PROMISE_PATTERNS[c].search(flat_facts) for c in _CURRENCY)
+    reasons = []
+    for stem, pattern in _PROMISE_PATTERNS.items():
+        if not pattern.search(normalized_body):
+            continue
+        backed = currency_in_facts if stem in _CURRENCY else pattern.search(flat_facts)
+        if not backed:
+            reasons.append(f"promise:{stem}")
+    return reasons
+
+
 def _copied_from_email(body: str, email_text: str, facts: list[str]) -> bool:
     """True if the body repeats 30+ characters of the email (facts and the address excepted)."""
     flat_body, flat_email = _flat(body), _flat(email_text)
@@ -122,6 +148,7 @@ def validate_body(
 
     reasons += _required(body, action, facts, order_numbers)
     reasons += _invented(body, action, facts, order_numbers)
+    reasons += _promises(normalized, facts)
 
     if action == "health":
         if re.search(r"\d", body):
