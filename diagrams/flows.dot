@@ -1,0 +1,153 @@
+// Conversation flows of chatbot.py, mirroring src/responder.py (respond() and its handlers).
+// Render:
+//   dot -Tpng -Gdpi=150 diagrams/flows.dot -o flow_diagrams.png
+//   dot -Tpdf diagrams/flows.dot -o flow_diagrams.pdf
+// Clusters: the 4 most frequent categories in emails_categorized.csv (product_question 56,
+// order_status 41, complaint 38, general_faq 35) + return_refund (34) + order_cancellation (24,
+// the assignment's example). order_modification (24) and non_customer (22) share one small cluster.
+
+digraph flows {
+  graph [rankdir=TB, fontname="Arial", fontsize=16, newrank=true, nodesep=0.35, ranksep=0.45,
+         label="E-shop email bot: conversation flows (mirrors src/responder.py)", labelloc=t];
+  node  [fontname="Arial", fontsize=12, shape=box, style="rounded,filled", fillcolor="#ffffff",
+         color="#555555", margin="0.15,0.08"];
+  edge  [fontname="Arial", fontsize=11, color="#555555"];
+
+  // Colours: escalation = red, customer reply = green, API call = blue, step / check = white.
+  // ---------------------------------------------------------------- shared start
+  start    [label="Customer email\n(subject + text)", shape=oval, fillcolor="#eeeeee"];
+  flags    [label="compute_flags() - regex, no LLM\nlegal | angry | health | order numbers (5 digits)"];
+  legal    [label="ESCALATE: legal\n(súd, právnik, SOI,\nochrana spotrebiteľa)\nno customer reply", fillcolor="#f4c7c3"];
+  classify [label="classify()\nLLM (Pydantic + retry, max 3)\nif off or failed -> keyword rules"];
+  unknown  [label="ESCALATE: unclassified\n(rules unsure / no keyword,\nLLM error noted)", fillcolor="#f4c7c3"];
+  dispatch [label="category handler", shape=diamond, margin="0.05,0.05"];
+
+  start -> flags;
+  flags -> legal    [label=" legal word found\n (checked first)"];
+  flags -> classify [label=" no legal word"];
+  classify -> unknown  [label=" category = None"];
+  classify -> dispatch [label=" one category"];
+
+  // ---------------------------------------------------------------- order_cancellation
+  subgraph cluster_cancel {
+    label="order_cancellation (24)"; style="rounded"; color="#888888"; fontsize=14;
+    c_count  [label="How many order numbers\nin the email?"];
+    c_ask    [label="REPLY: ask for the\norder number", fillcolor="#c6e9c4"];
+    c_many   [label="ESCALATE: several numbers,\nwhich one to cancel?", fillcolor="#f4c7c3"];
+    c_change [label="Also change words?\n(zmeniť, upraviť, adresa)"];
+    c_mixed  [label="ESCALATE: cancel or change?\nneeds a human", fillcolor="#f4c7c3"];
+    c_api    [label="POST orders API\n{\"order_number\": \"...\"}\noutcome from JSON body only", fillcolor="#c9daf8"];
+    c_ok     [label="REPLY: order cancelled\n(refund amount never shown)", fillcolor="#c6e9c4"];
+    c_status [label="current_status known\nand non-cancellable?"];
+    c_not    [label="REPLY: cannot cancel, status +\nreturn: Hlavná 1, Košice,\n\"Vratka\" + order number", fillcolor="#c6e9c4"];
+    c_odd    [label="ESCALATE: unexpected\nstatus from the API", fillcolor="#f4c7c3"];
+    c_nf     [label="REPLY: order not found,\ncheck the number", fillcolor="#c6e9c4"];
+    c_err    [label="ESCALATE: API error\n(timeout, 401, 5xx, not configured,\nunexpected body, other order)", fillcolor="#f4c7c3"];
+
+    c_count  -> c_ask    [label=" 0 - missing data"];
+    c_count  -> c_many   [label=" 2 or more"];
+    c_count  -> c_change [label=" exactly 1"];
+    c_change -> c_mixed  [label=" yes"];
+    c_change -> c_api    [label=" no"];
+    c_api    -> c_ok     [label=" success +\n same order"];
+    c_api    -> c_status [label=" ORDER_NOT_\n CANCELLABLE"];
+    c_api    -> c_nf     [label=" ORDER_NOT_\n FOUND"];
+    c_api    -> c_err    [label=" anything else"];
+    c_status -> c_not    [label=" yes (sent, delivered,\n received)"];
+    c_status -> c_odd    [label=" no / missing"];
+  }
+
+  // ---------------------------------------------------------------- return_refund
+  subgraph cluster_return {
+    label="return_refund (34)"; style="rounded"; color="#888888"; fontsize=14;
+    r_ref   [label="Exactly 1 order number?\nyes -> use it\nno -> \"číslo tvojej objednávky\""];
+    r_reply [label="REPLY: return instructions\nHlavná 1, Košice,\n\"Vratka\" + order number", fillcolor="#c6e9c4"];
+    r_faq   [label="+ one verified returns FAQ\nif exactly one keyword matches", fillcolor="#c6e9c4"];
+    r_ref   -> r_reply;
+    r_reply -> r_faq [label=" optional"];
+  }
+
+  // ---------------------------------------------------------------- complaint
+  subgraph cluster_complaint {
+    label="complaint (38)"; style="rounded"; color="#888888"; fontsize=14;
+    k_repeat [label="Repeat complaint?\n(tretíkrát, už nie je prvýkrát,\nopakovane, znova)"];
+    k_esc    [label="ESCALATE:\nrepeat complaint", fillcolor="#f4c7c3"];
+    k_reply  [label="REPLY: complaint instructions\nHlavná 1, Košice,\n\"Reklamácia\" + order number\n(or \"číslo tvojej objednávky\")", fillcolor="#c6e9c4"];
+    k_repeat -> k_esc   [label=" yes"];
+    k_repeat -> k_reply [label=" no"];
+  }
+
+  // ---------------------------------------------------------------- product_question
+  subgraph cluster_product {
+    label="product_question (56)"; style="rounded"; color="#888888"; fontsize=14;
+    p_health [label="Health flag?\n(dávkovanie, alergia,\nlaktóza, lekár ...)"];
+    p_reply  [label="REPLY: no dosing advice,\nask a výživový poradca or doctor\n+ note for the CC agent", fillcolor="#c6e9c4"];
+    p_esc    [label="ESCALATE: no product\ncatalog, facts unverified", fillcolor="#f4c7c3"];
+    p_health -> p_reply [label=" yes"];
+    p_health -> p_esc   [label=" no"];
+  }
+
+  // ---------------------------------------------------------------- order_status
+  subgraph cluster_status {
+    label="order_status (41)"; style="rounded"; color="#888888"; fontsize=14;
+    s_esc [label="ESCALATE: no order-status API\n(order numbers passed on)", fillcolor="#f4c7c3"];
+  }
+
+  // ---------------------------------------------------------------- general_faq
+  subgraph cluster_faq {
+    label="general_faq (35)"; style="rounded"; color="#888888"; fontsize=14;
+    f_llm   [label="LLM on?\nLLM picks a verified FAQ id\n(schema allows known ids only)"];
+    f_kw    [label="Keyword match:\nexactly one FAQ entry?"];
+    f_reply [label="REPLY: verified FAQ\nanswer, copied verbatim", fillcolor="#c6e9c4"];
+    f_esc   [label="ESCALATE: no verified\nFAQ answer", fillcolor="#f4c7c3"];
+    f_llm -> f_reply [label=" picked an id"];
+    f_llm -> f_esc   [label=" null (no match)"];
+    f_llm -> f_kw    [label=" LLM off\n or error"];
+    f_kw  -> f_reply [label=" yes"];
+    f_kw  -> f_esc   [label=" none or several"];
+  }
+
+  // ---------------------------------------------------------------- other categories
+  subgraph cluster_other {
+    label="order_modification (24), non_customer (22)"; style="rounded"; color="#888888"; fontsize=14;
+    o_mod  [label="ESCALATE: no\nmodification API", fillcolor="#f4c7c3"];
+    o_kind [label="non_customer:\nspam or partnership?"];
+    o_esc  [label="ESCALATE: spam - no action /\npartnership - forward /\nunsure - forward\n(no customer reply)", fillcolor="#f4c7c3"];
+    o_kind -> o_esc;
+  }
+
+  dispatch -> k_repeat [label=" complaint"];
+  dispatch -> c_count  [label=" order_\n cancellation"];
+  dispatch -> p_health [label=" product_\n question"];
+  dispatch -> s_esc    [label=" order_\n status"];
+  dispatch -> f_llm    [label=" general_\n faq"];
+  dispatch -> r_ref    [label=" return_\n refund"];
+  dispatch -> o_mod    [label=" order_\n modification"];
+  dispatch -> o_kind   [label=" non_\n customer"];
+
+  // Layout only: two rows of clusters, so the picture is not too wide to read.
+  {c_not c_odd} -> {p_health s_esc f_llm r_ref o_mod o_kind} [style=invis];
+
+  // ---------------------------------------------------------------- shared end
+  wrap [label="_reply(): every customer reply\n\"Ahoj,\" + calming phrase if angry + body\n+ health sentence if health flag (not on the health reply)\n+ \"Tím zákazníckej podpory\"",
+        fillcolor="#c6e9c4", penwidth=2];
+  {c_ask c_ok c_not c_nf r_faq k_reply p_reply f_reply} -> wrap [color="#9bbf99", arrowsize=0.6];
+
+  // Single turn: asking the customer for data ends this run; the answer is a new email.
+  c_ask -> start [style=dashed, constraint=false, color="#3c78d8", fontcolor="#3c78d8",
+                  label=" customer writes\n a new email"];
+  c_nf  -> start [style=dashed, constraint=false, color="#3c78d8", fontcolor="#3c78d8",
+                  label=" customer writes\n a new email"];
+
+  // ---------------------------------------------------------------- legend
+  subgraph cluster_legend {
+    label="Legend"; style="rounded"; color="#888888"; fontsize=13;
+    node [fontsize=11, width=2.2];
+    l_esc   [label="ESCALATE: system message\nfor a CC agent (reason, category,\norder no., [angry, health] marks)", fillcolor="#f4c7c3"];
+    l_reply [label="REPLY: customer reply\n(template or verified FAQ)", fillcolor="#c6e9c4"];
+    l_api   [label="call to the mock\norders API", fillcolor="#c9daf8"];
+    l_step  [label="step / check\n(edge label = what is checked)"];
+    l_turn  [label="dashed blue edge: single turn,\neach email is handled on its own;\nthe customer's answer is a new email", color="#3c78d8", style="rounded,dashed"];
+    l_esc -> l_reply -> l_api -> l_step -> l_turn [style=invis];
+  }
+}
