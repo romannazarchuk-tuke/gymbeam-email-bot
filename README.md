@@ -30,9 +30,7 @@ Result (`emails_categorized.csv`, all 274 labelled by the LLM, 0 `unknown`):
 | order_modification | 24 | 8.8 % |
 | non_customer | 22 | 8.0 % |
 
-**Gold set.** `data/gold_labels.csv` holds 40 emails I labelled by hand.
-
-<!-- Roman: how the gold labels were made (how the 40 emails were chosen, that I labelled them before looking at the model output, how I handled unclear cases). -->
+**Gold set.** `data/gold_labels.csv` holds 40 emails I labelled by hand. I sampled them at random with `pd.read_csv('data/emails.csv').sample(n=40, random_state=42)` (recorded in commit `a901dd8`). I labelled the 40 emails myself, following the category definitions and tie-break rules, without seeing model output. The commit order shows this: the labels were committed in `b262f9d` ("data: label gold set", 20:42) before `7fc2df0` (21:26), the commit where `categorize.py` first produced model labels.
 
 Agreement on the 40 manually labelled emails (`analysis.ipynb`, section 3):
 
@@ -61,11 +59,12 @@ Agreement on the 40 manually labelled emails (`analysis.ipynb`, section 3):
 | order_modification | escalated (no order-modification API) |
 | non_customer | spam: no action; partnership/sponsorship/wholesale: forwarded to a human |
 
-- Cancellation and modification are separate because one is an irreversible action and the other is always a human task.
-- `non_customer` keeps spam and business offers out of the customer categories; inside it `src/responder.py` separates spam (10 emails) from partnership requests (12 emails).
-- 8 categories, inside the 5–8 range the assignment expects. The smallest category has 22 emails.
+I chose the categories by what the bot can do with an email: cancel it through the API, answer it with a template or a verified FAQ entry, or escalate it. Every category leads to one handler.
 
-<!-- Roman: in my own words, why this split and not another one. -->
+- I split cancellation and modification because cancellation is automated and modification needs a human.
+- I kept order status as its own category because it is the second largest group (41 emails) and is blocked only by a missing API. When that API exists, only this handler changes.
+- `non_customer` collects spam and partnership requests. None of them needs a customer reply; inside the category `src/responder.py` separates spam (10 emails, no action) from partnership requests (12 emails, forwarded to a human).
+- 8 categories is inside the 5–8 range the assignment expects. The smallest category has 22 emails.
 
 ## 3. Edge cases found
 
@@ -86,12 +85,12 @@ Agreement on the 40 manually labelled emails (`analysis.ipynb`, section 3):
 
 ## 4. What I would change with more time
 
-<!-- Roman: my own list and priorities. -->
-
-- Label a fresh sample of emails that were not used to design the categories or the rules, and measure accuracy on it.
-- Have a second person label the gold set to see how often two humans disagree.
-- Verify more FAQ entries (only 8 are verified now), so fewer `general_faq` emails are escalated.
-- Test the rules classifier on emails it was not tuned on.
+- A second annotator and a larger gold set, to measure agreement between annotators.
+- A fresh labelled sample, to measure accuracy on emails not used to design the categories or the rules.
+- A native Slovak speaker to review the reply templates.
+- A comparison of the LLM classifier with an embeddings + clustering approach.
+- Periodic re-checks of FAQ facts, using the `checked_on` date of each entry.
+- More languages: some spam is in English and German.
 
 ## 5. What the system needs for the chatbot to handle more
 
@@ -209,7 +208,11 @@ tests/test_injection.py  prompt injection against the cancellation
 - **Escalate when unsure.** Rules that are unsure, LLM errors, an unexpected API status, a repeat complaint ("tretíkrát", "znova"), a question with no verified FAQ answer → an agent message with the reason.
 - **Secrets.** Keys only from `.env`. Exceptions from `requests` contain the URL with `?api_key=…`, so they are never forwarded; LLM errors report only the exception class name.
 
-<!-- Roman: anything I want to add about the trade-offs. -->
+Trade-offs I accepted:
+
+- Templates are safer than generated text, but the replies sound less natural.
+- Rules in code are predictable and testable, but they cover fewer phrasings. That is why the LLM is the main classifier and the rules are only the fallback.
+- The bot escalates a lot: order status and order modification need APIs that do not exist. This is the honest result of the "only verified facts" rule.
 
 ## What is mocked or unverified
 
