@@ -57,6 +57,8 @@ HEALTH_NOTE = "health question, escalated"
 
 # Asking to cancel AND to change something ("ZRUŠIŤ! Zle som vyplnil adresu", id 96): never cancel.
 _CHANGE_RE = re.compile(r"\bzmen\w*|\buprav\w*|\badres\w*")
+# Second key for the only side effect: the LLM label alone never cancels an order.
+_CANCEL_RE = re.compile(r"\bzrus\w*|\bstorn\w*")
 _REPEAT_RE = re.compile(r"\btretikrat\b|\buz nie je prvykrat\b|\bopakovane\b|\bznova\b")
 # Same idea as non_customer_kind() in analysis.ipynb.
 _SPAM_RE = re.compile(
@@ -170,6 +172,8 @@ def _cancellation(category: Category, flags: Flags, normalized: str) -> BotResul
         return _agent("several order numbers - which one to cancel?", category, flags)
     if _CHANGE_RE.search(normalized):
         return _agent("cancel or change? needs a human", category, flags)
+    if not _CANCEL_RE.search(normalized):
+        return _agent("cancel without an explicit cancel word", category, flags)
 
     order = flags.order_numbers[0]
     result = cancel_order(order)
