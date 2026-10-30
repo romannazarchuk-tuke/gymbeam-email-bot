@@ -25,7 +25,8 @@ _FORBIDDEN_PARTS = ["Ahoj", "Tím zákazníckej podpory"]
 _NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)?")
 _URL_RE = re.compile(r"(?:https?://|www\.)\S+|\b[\w.-]+\.(?:sk|com)\b\S*", re.IGNORECASE)
 _DOSING_UNITS = ["g", "mg", "ml"]  # whole words
-_DOSING_STEMS = ["odmerk", "kapsul", "tablet", "dávk"]  # word starts: "dávkovanie", "kapsuly"
+# Word starts: "kapsuly", "odmerky". No "dávk": the referral itself says "o dávkovaní ti neporadíme".
+_DOSING_STEMS = ["odmerk", "kapsul", "tablet"]
 
 
 def _numbers(text: str) -> set[str]:

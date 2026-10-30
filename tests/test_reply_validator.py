@@ -1,6 +1,7 @@
 import pytest
 
 from src.reply_validator import RETURN_ADDRESS, validate_body
+from src.responder import TEMPLATES
 
 ORDER = "45892"
 STATUS = "Objednávka bola odoslaná"
@@ -184,9 +185,14 @@ def test_health_dosing_word():
     assert check("health", body) == ["dosing_word:kapsul"]
 
 
-def test_health_dosing_stem_with_diacritics():
-    body = GOOD["health"][0] + " O dávkovaní ti nič nepovieme."
-    assert check("health", body) == ["dosing_word:dávk"]
+def test_health_reply_template_passes():
+    # The template says "K dávkovaniu ... radiť nevieme": the word itself is the referral, not a dose.
+    assert check("health", TEMPLATES["health_reply"]) == []
+
+
+def test_health_dosing_stem_without_diacritics():
+    body = GOOD["health"][0] + " Ani o tom, kolko tabletiek, ti nepovieme."
+    assert check("health", body) == ["dosing_word:tablet"]
 
 
 def test_health_dosing_unit():
