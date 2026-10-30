@@ -117,6 +117,14 @@ def test_return_instructions(bot):
     assert "„Vratka“" in result.text and "71863" in result.text
 
 
+def test_gift_return_goes_to_agent(bot):
+    result = bot(69)  # "potrebujem vrátiť darčekový balíček"
+    assert result.kind == "agent_message"
+    assert result.category == "return_refund"
+    assert result.reason.startswith("return of a gift item")
+    assert RETURN_ADDRESS not in result.text
+
+
 @pytest.mark.parametrize("email_id", [125, 141, 230])
 def test_health_question_reply_and_note(bot, email_id):
     result = bot(email_id)

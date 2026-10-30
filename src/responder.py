@@ -59,6 +59,8 @@ HEALTH_NOTE = "health question, escalated"
 _CHANGE_RE = re.compile(r"\bzmen\w*|\buprav\w*|\badres\w*")
 # Second key for the only side effect: the LLM label alone never cancels an order.
 _CANCEL_RE = re.compile(r"\bzrus\w*|\bstorn\w*")
+# e-shop excludes "darčekové položky" from returns; whether a bought gift package counts is unclear (id 69).
+_GIFT_RE = re.compile(r"\bdarcek\w*")
 _REPEAT_RE = re.compile(r"\btretikrat\b|\buz nie je prvykrat\b|\bopakovane\b|\bznova\b")
 # Same idea as non_customer_kind() in analysis.ipynb.
 _SPAM_RE = re.compile(
@@ -193,7 +195,12 @@ def _cancellation(category: Category, flags: Flags, normalized: str) -> BotResul
 
 
 def _return_refund(category: Category, flags: Flags, normalized: str) -> BotResult:
-    body = [TEMPLATES["return_instructions"].format(order=_order_ref(flags))]
+    if _GIFT_RE.search(normalized):
+        return _agent(
+            "return of a gift item: the site excludes 'darčekové položky' from returns, a human decides",
+            category, flags,
+        )
+    body =[TEMPLATES["return_instructions"].format(order=_order_ref(flags))]
     # The template already gives the address, so FAQ answers that repeat it are skipped.
     extra = [e for e in _faq().values() if e.topic == "returns" and RETURN_ADDRESS not in e.answer_sk]
     entry = _keyword_faq(normalized, extra)
