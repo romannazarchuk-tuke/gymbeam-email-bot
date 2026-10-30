@@ -48,14 +48,25 @@
   checked_on: ""
   verified: false
 
-# Answers emails 146, 205, 263. Terms IX.6 and IX.7.
+# Answers emails 146, 205, 263. First sentence: terms IX.6 and IX.7; second sentence: assignment PDF (same as return_how).
 - id: return_form_and_reason
   topic: returns
   keywords: ["formular", "dovod"]
   answer_sk: >-
     Formulár na odstúpenie od zmluvy použiť môžeš, ale nie je to podmienka, a dôvod vrátenia uvádzať nemusíš.
-    Dôležité je, aby sme vedeli číslo objednávky.
+    Tovar pošli na adresu E-shop, Hlavná 1, 040 01 Košice a na balík napíš „Vratka“ a číslo objednávky.
   source_url: https://eshop.example/content/obchodne-podmienky
+  checked_on: ""
+  verified: false
+
+# Answers emails 88, 190.
+- id: return_deadline
+  topic: returns
+  keywords: ["lehot", "cas na vratenie", "do kedy mozem vratit"]
+  answer_sk: >-
+    Tovar môžeš vrátiť do TODO dní od doručenia objednávky.
+    Rozhoduje dátum, kedy ti bola zásielka doručená, nie dátum objednania.
+  source_url: https://eshop.example/content/najcastejsie-otazky
   checked_on: ""
   verified: false
 

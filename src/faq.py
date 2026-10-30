@@ -4,7 +4,7 @@ from datetime import date
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from src.extract import normalize
 
@@ -28,6 +28,13 @@ class FaqEntry(BaseModel):
             if keyword != normalize(keyword):
                 raise ValueError(f"keyword {keyword!r} is not normalized")
         return keywords
+
+    @model_validator(mode="after")
+    def verified_answer_has_no_todo(self) -> "FaqEntry":
+        # TODO marks a fact (price, number of days) still to be checked on the website.
+        if self.verified and "TODO" in self.answer_sk:
+            raise ValueError(f"verified FAQ entry {self.id!r} still contains TODO")
+        return self
 
 
 def load_faq(path: Path = FAQ_PATH) -> dict[str, FaqEntry]:
