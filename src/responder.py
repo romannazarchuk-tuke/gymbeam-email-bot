@@ -174,10 +174,8 @@ def _cancellation(category: Category, flags: Flags, normalized: str) -> BotResul
     order = flags.order_numbers[0]
     result = cancel_order(order)
     if result.outcome == "cancelled":
+        # No refund_time FAQ here: it was verified for returned goods, not for cancellations.
         body = [TEMPLATES["cancelled"].format(order=order)]
-        refund = _faq().get("refund_time")
-        if refund:
-            body.append(refund.answer_sk)
         return _reply(body, category, "cancelled via orders API", flags)
     if result.outcome == "not_cancellable":
         info = STATUS_SK.get(result.current_status or "")

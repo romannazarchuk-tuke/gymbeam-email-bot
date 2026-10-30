@@ -50,6 +50,11 @@ def test_cancel_one_number(bot, cancel_calls):
     assert "45726 bola úspešne zrušená" in result.text
     # the mock returns 45.99 for any number: not a real figure, never shown
     assert "45,99" not in result.text and "45.99" not in result.text
+    # just the confirmation: the refund_time FAQ is about returned goods, not cancellations
+    assert load_faq()["refund_time"].answer_sk not in result.text
+    assert result.text == "\n\n".join(
+        [TEMPLATES["greeting"], TEMPLATES["cancelled"].format(order="45726"), TEMPLATES["signature"]]
+    )
 
 
 def test_cancel_two_numbers_escalates(bot, cancel_calls):
