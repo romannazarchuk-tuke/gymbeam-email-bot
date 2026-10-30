@@ -1,0 +1,89 @@
+{
+  "prompt_version": "discover-v1",
+  "model": "gemini-3.5-flash-lite",
+  "email_count": 274,
+  "attempts": 1,
+  "topics": [
+    {
+      "name": "order_status",
+      "definition": "Customer inquires about the delivery status, shipping progress, tracking number, or delay of their order.",
+      "example_ids": [
+        1,
+        3,
+        28
+      ],
+      "approx_count": 45
+    },
+    {
+      "name": "order_cancellation_modification",
+      "definition": "Customer requests to cancel, change, or update an existing order or its details.",
+      "example_ids": [
+        4,
+        10,
+        12
+      ],
+      "approx_count": 42
+    },
+    {
+      "name": "product_issue_complaint",
+      "definition": "Customer reports a damaged, broken, incorrect, or missing product in their delivered order.",
+      "example_ids": [
+        13,
+        16,
+        24
+      ],
+      "approx_count": 35
+    },
+    {
+      "name": "product_inquiry",
+      "definition": "Customer asks questions about product ingredients, usage, diet compatibility, recommendations, or specifications.",
+      "example_ids": [
+        2,
+        6,
+        14
+      ],
+      "approx_count": 55
+    },
+    {
+      "name": "returns_and_refunds",
+      "definition": "Customer asks about the return policy, procedure, shipping fees, or refund timelines for items.",
+      "example_ids": [
+        7,
+        11,
+        26
+      ],
+      "approx_count": 38
+    },
+    {
+      "name": "business_partnership",
+      "definition": "Proposals or inquiries regarding sponsorships, collaborations, event partnerships, or wholesale business.",
+      "example_ids": [
+        21,
+        53,
+        87
+      ],
+      "approx_count": 15
+    },
+    {
+      "name": "general_shop_inquiry",
+      "definition": "Customer asks general operational questions about store locations, payment methods, shipping options, or account management.",
+      "example_ids": [
+        8,
+        9,
+        17
+      ],
+      "approx_count": 25
+    }
+  ],
+  "unmatched_ids": [
+    23,
+    51,
+    66,
+    107,
+    132,
+    184,
+    208,
+    228,
+    243
+  ]
+}
