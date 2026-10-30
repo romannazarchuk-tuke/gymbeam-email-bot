@@ -1,19 +1,30 @@
 # FAQ knowledge file. Customer-facing answers copied from e-shop pages or the assignment PDF.
+#
+# SOURCE CONFLICT: returns and complaints (checked on 2026-10-30)
+#   Assignment PDF: customers send goods to "E-shop, Hlavná 1, 040 01 Košice" and write
+#   "Vratka" (return) or "Reklamácia" (complaint) + the order number on the package.
+#   e-shop describes a different process:
+#     - returns go through an online form (eshop.example/vratenie-tovaru) with free Packeta drop-off or
+#       courier pickup, and nothing needs to be written on or put into the package
+#       (https://eshop.example/content/najcastejsie-otazky);
+#     - complaints and returns are sent to "a different warehouse address"
+#       (https://eshop.example/content/reklamacny-poriadok);
+#     - the terms say the customer pays for sending goods back, while the FAQ says returns are free
+#       (https://eshop.example/content/obchodne-podmienky, article IX.13).
+#   Decision: the assignment is the source of truth for returns and complaints. Entries that describe the
+#   website's process (online form, Packeta, courier pickup, AutoStore address, return costs) are not included.
+#   Only website facts that do not describe a different process are kept (refund time, refunded shipping cost).
 # DRAFTS: every entry is verified: false until Roman re-reads the source page, replaces every TODO
 # and sets verified: true and checked_on: YYYY-MM-DD. src/faq.py loads ONLY verified entries.
 #
-# Only the 8 entries that answer the most emails in general_faq + return_refund are kept
-# (ranked by answered emails, then by topic size; see the Step 5 notes).
+# Kept: the entries that answer the most emails in general_faq + return_refund (ranked by answered emails,
+# then by topic size), minus those dropped because of the conflict above.
 # keywords: short normalized Slovak stems (lowercase, no diacritics) for rules mode, matched as substrings.
 # Pages fetched on 2026-10-30:
 #   FAQ   https://eshop.example/content/najcastejsie-otazky
 #   Terms https://eshop.example/content/obchodne-podmienky
 
 # ---------------------------------------------------------------- returns
-# CONFLICT (Roman decides): the assignment says customers send goods to Hlavná 1 with "Vratka" + order
-# number on the package. e-shop describes a different process: online form eshop.example/vratenie-tovaru,
-# free Packeta drop-off or courier pickup, and the complaints page gives the address
-# "a different warehouse address". The assignment wins for the bot (see CLAUDE.md).
 
 # Answers emails 39, 48, 117, 124, 229, 237, 240.
 # FAQ: refund after the warehouse processes the return; terms IX.10: refund may wait until the goods arrive.
@@ -56,18 +67,6 @@
   answer_sk: >-
     Pri vrátení ti vrátime cenu tovaru aj zaplatené náklady na doručenie, zo zákona v sume najlacnejšieho spôsobu doručenia, ktorý si mohol v e-shope zvoliť.
   source_url: https://eshop.example/content/obchodne-podmienky
-  checked_on: ""
-  verified: false
-
-# Answers emails 33, 102, 235.
-# CONFLICT with the assignment process (customer sends the parcel). The pages say courier pickup is free:
-# via the online form (FAQ) or by e-mail to info@e-shop (terms IX.14).
-- id: return_courier_pickup
-  topic: returns
-  keywords: ["kurier", "zvoz"]
-  answer_sk: >-
-    Kuriéra na vyzdvihnutie vrátenej zásielky ti objednáme bezplatne cez formulár na eshop.example/vratenie-tovaru, kuriér sa ti ozve zvyčajne do TODO pracovných dní.
-  source_url: https://eshop.example/content/najcastejsie-otazky
   checked_on: ""
   verified: false
 
