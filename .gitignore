@@ -1,0 +1,19 @@
+# Secrets
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# PDFs (assignment etc.) except the deliverable
+*.pdf
+!flow_diagrams.pdf
+
+# Local-only files
+CLAUDE.md
+data/faq_sources/
