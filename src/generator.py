@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from src.llm import chat_json, wrap_untrusted
 from src.reply_validator import validate_body
 
-PROMPT_VERSION = "reply-gen-v2"
+PROMPT_VERSION = "reply-gen-v3"
 SYSTEM_PROMPT = (
     "You write the BODY of an email reply from the customer care of an online shop.\n"
     "Write in Slovak, friendly, in the informal 'ty' form (ty, teba, tvoja), never 'vy'.\n"
@@ -21,6 +21,8 @@ SYSTEM_PROMPT = (
     "First sentence: react to the customer's concrete situation in your own words (what is wrong, "
     "which product, what they asked). A short reference to the product or problem is fine; do not "
     "copy long parts of the email.\n"
+    "Do not assume reasons, feelings or details the customer did not state.\n"
+    "The genitive of objednávka is objednávky (číslo objednávky, z objednávky).\n"
     "Then give the required information. Use ONLY the required information and the facts below.\n"
     "Keep these strings exactly as written: order numbers, the address, the words „Vratka“ / "
     "„Reklamácia“, the status text and the amount with „€“. Do not add other numbers, amounts, "
