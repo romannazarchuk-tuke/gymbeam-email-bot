@@ -203,6 +203,29 @@ def test_health_dosing_stem_without_diacritics():
     assert check("health", body) == ["dosing_word:tablet"]
 
 
+@pytest.mark.parametrize(
+    "sentence, stem",
+    [
+        ("Ani počet g na kilogram ti nepovieme.", "g"),
+        ("Ani to, koľko odmerky dať, ti nepovieme.", "odmerk"),
+        ("Ani to, koľko piť denne, ti nepovieme.", "denne"),
+        ("Či piť dvakrát alebo trikrát, ti nepovieme.", "krat"),
+        ("Ani počet lyžičiek ti nepovieme.", "lyzic"),
+        ("Či piť nalačno, ti nepovieme.", "nalacno"),
+        ("Či piť pred tréningom, ti nepovieme.", "pred trening"),
+        ("Či piť po tréningu, ti nepovieme.", "po trening"),
+        ("Či piť ráno, ti nepovieme.", "rano"),
+        ("Či piť večer, ti nepovieme.", "vecer"),
+    ],
+)
+def test_health_dosing_without_numbers(sentence, stem):
+    assert check("health", GOOD["health"][0] + " " + sentence) == [f"dosing_word:{stem}"]
+
+
+def test_health_krat_only_at_word_end():
+    assert check("health", GOOD["health"][0] + " Odpoveď je krátka.") == []
+
+
 def test_health_dosing_unit():
     body = GOOD["health"][0] + " Ani o tom, či piť mg alebo ml, ti nepovieme."
     assert check("health", body) == ["dosing_word:mg", "dosing_word:ml"]

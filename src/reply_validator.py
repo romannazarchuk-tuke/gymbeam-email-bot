@@ -24,9 +24,23 @@ _FORBIDDEN_PARTS = ["Ahoj", "Tím zákazníckej podpory"]
 
 _NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)?")
 _URL_RE = re.compile(r"(?:https?://|www\.)\S+|\b[\w.-]+\.(?:sk|com)\b\S*", re.IGNORECASE)
-_DOSING_UNITS = ["g", "mg", "ml"]  # whole words
-# Word starts: "kapsuly", "odmerky". No "dávk": the referral itself says "o dávkovaní ti neporadíme".
-_DOSING_STEMS = ["odmerk", "kapsul", "tablet"]
+# Matched on normalized text (no diacritics). Valid health replies never need these words.
+# No "dávk": the referral itself says "o dávkovaní ti neporadíme".
+_DOSING_PATTERNS: dict[str, re.Pattern[str]] = {
+    word: re.compile(pattern)
+    for word, pattern in [
+        ("g", r"\bg\b"), ("mg", r"\bmg\b"), ("ml", r"\bml\b"),  # units: whole words only
+        ("odmerk", r"\bodmerk"), ("kapsul", r"\bkapsul"), ("tablet", r"\btablet"),
+        ("denne", r"\bdenne"),
+        ("krat", r"krat\b"),  # word end: "dvakrat", "trikrat"; not "kratky"
+        ("lyzic", r"\blyzic"),
+        ("nalacno", r"\bnalacno"),
+        ("pred trening", r"\bpred\s+trening"),
+        ("po trening", r"\bpo\s+trening"),
+        ("rano", r"\brano"),
+        ("vecer", r"\bvecer"),
+    ]
+}
 
 
 def _numbers(text: str) -> set[str]:
@@ -112,9 +126,8 @@ def validate_body(
     if action == "health":
         if re.search(r"\d", body):
             reasons.append("health_digit")
-        for word in _DOSING_UNITS + _DOSING_STEMS:
-            end = r"\b" if word in _DOSING_UNITS else ""
-            if re.search(rf"\b{normalize(word)}{end}", normalized):
+        for word, pattern in _DOSING_PATTERNS.items():
+            if pattern.search(normalized):
                 reasons.append(f"dosing_word:{word}")
 
     if _copied_from_email(body, email_text, facts):
