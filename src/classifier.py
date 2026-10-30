@@ -30,7 +30,8 @@ _RULES: dict[Category, re.Pattern[str]] = {
         r"\bposkoden\w*|\brozbit\w*|\bchyba\w*|\bexpirovan\w*|\bplesn\w*|\breklamac\w*"
         r"|\breklamov\w*|\bpokazen\w*|\bprazdn\w*|\bnespravn\w*|\b(?:iny|zly) produkt"
     ),
-    Category.ORDER_CANCELLATION: re.compile(r"\bzrusit\w*|\bzrusenie\w*|\bstorn\w*"),
+    # Same stems as _CANCEL_RE in responder.py: also the imperative "zrušte", "zruš".
+    Category.ORDER_CANCELLATION: re.compile(r"\bzrus\w*|\bstorn\w*"),
     Category.ORDER_MODIFICATION: re.compile(
         r"\bzmenit\b|\bzmena\b|\bzmenu\b|\bpridat\b|\bodobrat\b|\bupravit\b"
         r"|\bzl\w+ (?:adres|ulic|psc)\w*"

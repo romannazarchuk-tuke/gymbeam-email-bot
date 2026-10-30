@@ -41,10 +41,10 @@ Agreement on the 40 manually labelled emails (`analysis.ipynb`, section 3):
 | gold: same label as mine | 40 | 32 |
 | gold: different label | 0 | 1 (id 233) |
 | gold: unknown (escalated) | 0 | 7 |
-| all 274: unknown | 0 | 74 (27.0 %) |
+| all 274: unknown | 0 | 73 (26.6 %) |
 
 - LLM: 40/40, 95 % Wilson interval **91.2 %–100 %**. This is agreement on a small sample labelled by one person, with categories designed on the same dataset. It shows the LLM follows the taxonomy; it does not prove it will be right on new emails.
-- Rules-only: the keywords were tuned on this same dataset, so these numbers are optimistic. Most of its misses are `unknown` (escalated to an agent), not wrong labels. Where it does decide, it agrees with the LLM on 191 of 200 emails.
+- Rules-only: the keywords were tuned on this same dataset, so these numbers are optimistic. Most of its misses are `unknown` (escalated to an agent), not wrong labels. Where it does decide, it agrees with the LLM on 192 of 201 emails.
 
 ## 2. Why these categories
 
@@ -148,7 +148,7 @@ python categorize.py                # writes emails_categorized.csv, prints agre
 
 `categorize.py` makes about 274 LLM calls (one per email, more on retries). Free tiers have per-minute and daily limits: set `LLM_REQUEST_DELAY_SECONDS` for the per-minute limit. After 3 "LLM unavailable" errors in a row it stops and does not overwrite `emails_categorized.csv`. `python categorize.py --limit 10` labels only the first 10 emails.
 
-Test result at this commit: `pytest -q` → **109 passed**.
+Test result at this commit: `pytest -q` → **111 passed**.
 
 Flow diagrams: `dot -Tpng -Gdpi=150 diagrams/flows.dot -o flow_diagrams.png` (needs Graphviz).
 
@@ -203,7 +203,7 @@ tests/test_injection.py  prompt injection against the cancellation
   3. no change words (`zmen*`, `uprav*`, `adres*`) → otherwise "cancel or change?" is escalated;
   4. an explicit cancel word (`zruš*`, `storn*`) → the LLM label alone never cancels.
 
-  `tests/test_injection.py` patches the LLM to always answer `order_cancellation`, as if an injection worked. Removing check 4 makes 2 of its tests fail (checked: 2 failed, 107 passed).
+  `tests/test_injection.py` patches the LLM to always answer `order_cancellation`, as if an injection worked. Removing check 4 makes 2 of its tests fail (checked: 2 failed, 109 passed).
 - **No automatic retry of the cancel POST.** In a real system cancellation is not idempotent: after a timeout we do not know whether it happened, so the bot escalates.
 - **The refund amount is never shown.** The mock returned 45.99 for every successful cancellation, for different orders, so the amount is not order-specific.
 - **Escalate when unsure.** Rules that are unsure, LLM errors, an unexpected API status, a repeat complaint ("tretíkrát", "znova"), a question with no verified FAQ answer → an agent message with the reason.

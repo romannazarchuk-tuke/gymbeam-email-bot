@@ -57,6 +57,13 @@ def test_cancel_one_number(bot, cancel_calls):
     )
 
 
+def test_cancel_imperative_reaches_api(cancel_calls):
+    # No subject: "Zrušenie" there would match the old rule and hide the imperative.
+    result = respond("", "Zrušte prosím objednávku 69743", use_llm=False)
+    assert result.category == "order_cancellation"
+    assert cancel_calls == ["69743"]
+
+
 def test_cancel_two_numbers_escalates(bot, cancel_calls):
     result = bot(4)
     assert result.kind == "agent_message"
