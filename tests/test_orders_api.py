@@ -4,6 +4,7 @@ import requests
 from src import orders_api
 from src.config import Settings
 from src.orders_api import STATUS_SK, cancel_order
+from src.responder import respond
 
 API_URL = "https://orders.example/exec"
 API_KEY = "test-secret-key"
@@ -103,6 +104,24 @@ def test_not_cancellable(api, http_code):
     assert result.current_status == "sent"
     assert result.refund_amount is None
     assert result.message == "Objednávku nie je možné zrušiť. Aktuálny stav: sent"
+
+
+def test_pending_payment_not_cancellable_is_escalated(api):
+    # Observed on the live mock (2026-10-30): 69743 is listed in the PDF as a successful cancellation
+    # and pending_payment as cancellable, yet the mock answers ORDER_NOT_CANCELLABLE.
+    api.response = FakeResponse(200, {
+        "status": "error",
+        "error_code": "ORDER_NOT_CANCELLABLE",
+        "message": "Objednávku nie je možné zrušiť. Aktuálny stav: pending_payment",
+        "current_status": "pending_payment",
+    })
+    result = cancel_order("69743")
+    assert result.outcome == "not_cancellable"
+    assert result.current_status == "pending_payment"
+
+    reply = respond("Zrušenie", "Prosím, zrušte objednávku 69743.", use_llm=False)
+    assert reply.kind == "agent_message"
+    assert reply.reason == "not cancellable, unexpected status 'pending_payment'"
 
 
 @pytest.mark.parametrize("http_code", [200, 404], ids=["observed_200", "documented_404"])

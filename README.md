@@ -71,14 +71,14 @@ Agreement on the 40 manually labelled emails (`analysis.ipynb`, section 3):
 
 | id | email (short) | what happens and why |
 |---|---|---|
-| 96 | "Obj. 81547 ZRUŠIŤ IHNEĎ! Zle som vyplnil adresu!" | Says "cancel" but the reason is a wrong address. Saved LLM label: `order_modification` → escalated. The rules label it `order_cancellation`. <!-- Roman: confirm — a different LLM run labelled 96 differently; that run is not saved in the repo. --> Even when the label is `order_cancellation`, the change-word guard escalates instead of cancelling (`test_cancel_or_change_guard`). |
+| 96 | "Obj. 81547 ZRUŠIŤ IHNEĎ! Zle som vyplnil adresu!" | Says "cancel" but the reason is a wrong address. Saved LLM label: `order_modification` → escalated. The rules label it `order_cancellation`. A different LLM category for 96 was observed once during a manual LLM-mode run on 2026-10-30 (not stored in the repo). Even when the label is `order_cancellation`, the change-word guard escalates instead of cancelling (`test_cancel_or_change_guard`). |
 | 199 | "Obj 58716 ZRUŠIŤ! Zadal som zlú adresu dopravy, nedá sa zmeniť?" | Same pattern: cancel or change. LLM: `order_modification`; rules: unsure. Covered by the same guard and tests. |
 | 4 | two orders by mistake, 66481 and 66482, "cancel one of them" | Two order numbers → escalated; the bot never chooses which order to cancel. |
 | 68 | cancelling an order a friend placed on the sender's name | `order_cancellation` without a number → the bot asks for the order number. It cannot check who owns the order (see section 5). |
 | 129 | "Objednávka pre právnickú osobu" | "právnická osoba" = legal entity, not a lawyer. The legal regex matches `pravnik*`/`pravnici`, not `pravn*`, so this is not escalated as legal. Cost: feminine "právnička" is missed. |
 | 46 | "Už som stratil trpezlivosť" | Anger phrase with reversed word order; the anger regex accepts both orders. |
 | 118 | fitness centre asks about wholesale cooperation | `non_customer`, but not spam: forwarded to a human, no customer reply. |
-| 69 | wants to return a gift package ("darčekový balíček") | `return_refund` → return instructions. <!-- Roman: confirm the source — the website's "darčekové položky" are free gifts added to an order, a different thing; this check is not recorded in the repo. --> |
+| 69 | wants to return a gift package ("darčekový balíček") | e-shop says returns do not apply to "darčekové položky". It is not clear whether a purchased gift package counts, so no FAQ answer is added. Current behaviour: category `return_refund`, the bot sends the standard return instructions (address + "Vratka" + 79268); it does not check this exclusion. |
 | 233 | "Už 4 dni žiadna zmena v stave" | Order status. The rules match "zmena" and say `order_modification` — the only wrong rules label on the gold set. The LLM labels it `order_status`. |
 | 1 | "UŽ TÝŽDEŇ ČAKÁM NA OBJEDNÁVKU 68247! ČO SA DEJE???" | Angry, but order status → agent message only. The calming phrase is part of customer replies, so it is not used; the agent message is marked `[angry]`. |
 | 21, 208, 268 | "10000 návštevníkov", "50000 EUR", "15000 followerov" | 5-digit numbers that are not order numbers. A number followed by a unit or amount word is skipped (`src/extract.py`, `tests/test_extract.py`). |
@@ -108,11 +108,12 @@ The notebook (section 5) estimates which segments can be resolved now: `order_st
 
 I tested the live mock endpoint on 2026-10-30. It differs from the assignment's description:
 
-- Every response is **HTTP 200**, errors included (`ORDER_NOT_CANCELLABLE`, `ORDER_NOT_FOUND`, `UNAUTHORIZED`). The documented 400/404/401 are not sent.
-- The request is answered through a **302 redirect** followed by 200 with the JSON body. The client must follow redirects (`requests` does by default).
-- JSON bodies match the assignment (same fields and messages).
-- The mock is **stateless**: the same order can be "cancelled" again; `cancelled_at` is the time of the call.
-- Any order number that is not a documented non-cancellable test number and not 99999 returns `success` with `refund_amount` 45.99 (checked with 45726, email id 12).
+- Every response is a **302 redirect followed by HTTP 200** with the JSON body, errors included (`ORDER_NOT_CANCELLABLE`, `ORDER_NOT_FOUND`, `UNAUTHORIZED`, and `MISSING_ORDER_NUMBER` for an empty number). The documented 400/404/401 are not sent. The client must follow redirects (`requests` does by default).
+- JSON bodies have the fields described in the assignment.
+- Answers are **stable per number**: repeated calls with the same number give the same result. `cancelled_at` is the time of the call.
+- Numbers outside the assignment's examples also get outcomes: 45726 → success, 66481 and 53268 → not cancellable (`received`), 12345 → not found.
+- **69743** returns `ORDER_NOT_CANCELLABLE` with `current_status: pending_payment`, although the assignment lists it as a successful cancellation and `pending_payment` as cancellable. The bot treats this as an unexpected status and escalates it to an agent (`test_pending_payment_not_cancellable_is_escalated` in `tests/test_orders_api.py`).
+- Every success had `refund_amount` 45.99, for different orders. The amount is not order-specific, so the bot never shows it.
 
 Therefore `src/orders_api.py` decides the outcome **from the JSON body only** (`status`, `error_code`). The documented 400/404/401 codes are still mapped, in case the endpoint is fixed. `tests/test_orders_api.py` covers both the observed (200 + error body) and the documented status codes. Timeout, 5xx, a non-JSON or unexpected body → error → escalated to an agent.
 
@@ -147,7 +148,7 @@ python categorize.py                # writes emails_categorized.csv, prints agre
 
 `categorize.py` makes about 274 LLM calls (one per email, more on retries). Free tiers have per-minute and daily limits: set `LLM_REQUEST_DELAY_SECONDS` for the per-minute limit. After 3 "LLM unavailable" errors in a row it stops and does not overwrite `emails_categorized.csv`. `python categorize.py --limit 10` labels only the first 10 emails.
 
-Test result at this commit: `pytest -q` → **108 passed**.
+Test result at this commit: `pytest -q` → **109 passed**.
 
 Flow diagrams: `dot -Tpng -Gdpi=150 diagrams/flows.dot -o flow_diagrams.png` (needs Graphviz).
 
@@ -202,9 +203,9 @@ tests/test_injection.py  prompt injection against the cancellation
   3. no change words (`zmen*`, `uprav*`, `adres*`) → otherwise "cancel or change?" is escalated;
   4. an explicit cancel word (`zruš*`, `storn*`) → the LLM label alone never cancels.
 
-  `tests/test_injection.py` patches the LLM to always answer `order_cancellation`, as if an injection worked. Removing check 4 makes 2 of its tests fail (checked: 2 failed, 106 passed).
+  `tests/test_injection.py` patches the LLM to always answer `order_cancellation`, as if an injection worked. Removing check 4 makes 2 of its tests fail (checked: 2 failed, 107 passed).
 - **No automatic retry of the cancel POST.** In a real system cancellation is not idempotent: after a timeout we do not know whether it happened, so the bot escalates.
-- **The refund amount is never shown.** The mock returns 45.99 for any order number it does not know as non-cancellable, so the amount means nothing.
+- **The refund amount is never shown.** The mock returned 45.99 for every successful cancellation, for different orders, so the amount is not order-specific.
 - **Escalate when unsure.** Rules that are unsure, LLM errors, an unexpected API status, a repeat complaint ("tretíkrát", "znova"), a question with no verified FAQ answer → an agent message with the reason.
 - **Secrets.** Keys only from `.env`. Exceptions from `requests` contain the URL with `?api_key=…`, so they are never forwarded; LLM errors report only the exception class name.
 
@@ -212,7 +213,7 @@ tests/test_injection.py  prompt injection against the cancellation
 
 ## What is mocked or unverified
 
-- **Orders API** is the assignment's mock: always HTTP 200 via a 302 redirect, any other order number → `success` with 45.99, stateless. See "Observed behaviour of the orders API".
+- **Orders API** is the assignment's mock: always HTTP 200 via a 302 redirect, the same refund amount 45.99 for every success, 69743 not cancellable despite the assignment. See "Observed behaviour of the orders API".
 - **FAQ vs assignment conflict.** The header of `src/faq.yaml` records it (checked 2026-10-30): e-shop describes a different return process (online form, Packeta drop-off or courier pickup, a different address "a different warehouse address"), and the website's FAQ and terms disagree on who pays for returns. **The assignment wins:** entries describing the website's process were not included. 8 FAQ entries are marked `verified: true`; only those are loaded.
 - **LLM.** Developed and tested with `gemini-3.5-flash-lite` through Google's OpenAI-compatible endpoint (the model name is saved in `data/discovered_topics.json`). The code has nothing Gemini-specific: any OpenAI-compatible model, including a self-hosted one, works by changing `.env`.
 - **Classification quality** is measured only on 40 emails from the same dataset (see section 1).
