@@ -80,6 +80,7 @@ def test_success(api):
     result = cancel_order("45892")
     assert result.outcome == "cancelled"
     assert result.refund_amount == 45.99
+    assert result.previous_status == "processing"
     assert result.current_status is None
     assert result.message == "Objednávka bola úspešne zrušená"
 
@@ -90,6 +91,14 @@ def test_success_with_non_number_refund_has_no_amount(api, refund):
     result = cancel_order("45892")
     assert result.outcome == "cancelled"
     assert result.refund_amount is None
+
+
+@pytest.mark.parametrize("previous", [None, 7, ["processing"]], ids=["null", "number", "list"])
+def test_success_with_non_string_previous_status(api, previous):
+    api.response = FakeResponse(200, {**SUCCESS, "previous_status": previous})
+    result = cancel_order("45892")
+    assert result.outcome == "cancelled"
+    assert result.previous_status is None
 
 
 def test_success_without_refund_field_has_no_amount(api):

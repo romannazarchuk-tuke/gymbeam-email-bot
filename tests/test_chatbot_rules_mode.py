@@ -69,6 +69,26 @@ def test_cancel_without_valid_amount_has_no_amount_sentence(bot, cancel_calls, r
     assert "Vrátime" not in result.text and "€" not in result.text
 
 
+def test_cancel_pending_payment_has_no_amount(bot, cancel_calls):
+    # nothing was paid, so nothing is refunded, even if the API sends refund_amount
+    cancel_calls.result = CancelResult(
+        outcome="cancelled", previous_status="pending_payment", refund_amount=45.99, message="ok"
+    )
+    result = bot(12)
+    assert TEMPLATES["cancelled_no_amount"].format(order="45726") in result.text
+    assert "Vrátime" not in result.text and "45,99" not in result.text and "€" not in result.text
+    assert responder.cancelled_body("45726", 45.99, "pending_payment") == (
+        "Tvoja objednávka 45726 bola zrušená.", []
+    )
+
+
+def test_cancel_processing_keeps_amount(bot, cancel_calls):
+    cancel_calls.result = CancelResult(
+        outcome="cancelled", previous_status="processing", refund_amount=45.99, message="ok"
+    )
+    assert "Vrátime ti 45,99 €." in bot(12).text
+
+
 def test_cancelled_body_facts_for_generation():
     assert responder.cancelled_body("45726", 12.5) == (
         "Tvoja objednávka 45726 bola zrušená. Vrátime ti 12,50 €.", ["12,50", "€"]

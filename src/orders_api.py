@@ -36,6 +36,7 @@ STATUS_SK: dict[str, StatusInfo] = {
 class CancelResult(BaseModel):
     outcome: Literal["cancelled", "not_cancellable", "not_found", "error"]
     current_status: str | None = None
+    previous_status: str | None = None  # success only: the status before the cancellation
     refund_amount: float | None = None
     message: str
 
@@ -93,8 +94,12 @@ def _parse_body(body: dict, order_number: str) -> CancelResult:
             return _error("orders_api_unexpected_body")
         refund = body.get("refund_amount")
         is_number = isinstance(refund, (int, float)) and not isinstance(refund, bool)
+        previous = body.get("previous_status")
         return CancelResult(
-            outcome="cancelled", refund_amount=refund if is_number else None, message=message
+            outcome="cancelled",
+            previous_status=previous if isinstance(previous, str) else None,
+            refund_amount=refund if is_number else None,
+            message=message,
         )
     if status != "error":
         return _error("orders_api_unexpected_body")

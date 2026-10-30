@@ -204,7 +204,7 @@ tests/test_injection.py  prompt injection against the cancellation
 
   `tests/test_injection.py` patches the LLM to always answer `order_cancellation`, as if an injection worked. Removing check 4 makes 2 of its tests fail (checked: 2 failed, 109 passed).
 - **No automatic retry of the cancel POST.** In a real system cancellation is not idempotent: after a timeout we do not know whether it happened, so the bot escalates.
-- **The refund amount comes from the orders API.** The API is the source of truth for the order, so after a successful cancellation the reply says "Vrátime ti 45,99 €." with the API's `refund_amount` in Slovak format. The amount is shown only for `"status": "success"` and a positive number; otherwise the reply only confirms the cancellation. The mock returns 45.99 for every order; a real API would return the real amount.
+- **The refund amount comes from the orders API.** The API is the source of truth for the order, so after a successful cancellation the reply says "Vrátime ti 45,99 €." with the API's `refund_amount` in Slovak format. The amount is shown only for `"status": "success"` and a positive number, and not when `previous_status` is `pending_payment` (nothing was paid, so nothing is refunded); otherwise the reply only confirms the cancellation. The mock returns 45.99 for every order; a real API would return the real amount.
 - **Escalate when unsure.** Rules that are unsure, LLM errors, an unexpected API status, a repeat complaint ("tretíkrát", "znova"), a question with no verified FAQ answer → an agent message with the reason.
 - **Secrets.** Keys only from `.env`. Exceptions from `requests` contain the URL with `?api_key=…`, so they are never forwarded; LLM errors report only the exception class name.
 

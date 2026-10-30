@@ -174,10 +174,14 @@ def format_amount(amount: float) -> str:
     return f"{amount:.2f}".replace(".", ",")
 
 
-def cancelled_body(order: str, refund_amount: float | None) -> tuple[str, list[str]]:
+def cancelled_body(
+    order: str, refund_amount: float | None, previous_status: str | None = None
+) -> tuple[str, list[str]]:
     """(template body, facts for a generated body). The amount comes only from the API's success body;
-    the mock returns 45.99 for every order. Missing, zero or non-finite amount -> no amount sentence."""
-    if refund_amount is not None and math.isfinite(refund_amount) and refund_amount > 0:
+    the mock returns 45.99 for every order. Missing, zero or non-finite amount -> no amount sentence.
+    previous_status "pending_payment" -> nothing was paid, so nothing is refunded: no amount sentence."""
+    paid = previous_status != "pending_payment"
+    if paid and refund_amount is not None and math.isfinite(refund_amount) and refund_amount > 0:
         amount = format_amount(refund_amount)
         return TEMPLATES["cancelled"].format(order=order, amount=amount), [amount, "€"]
     return TEMPLATES["cancelled_no_amount"].format(order=order), []
@@ -197,7 +201,7 @@ def _cancellation(category: Category, flags: Flags, normalized: str) -> BotResul
     result = cancel_order(order)
     if result.outcome == "cancelled":
         # No refund_time FAQ here: it was verified for returned goods, not for cancellations.
-        body, _facts = cancelled_body(order, result.refund_amount)
+        body, _facts = cancelled_body(order, result.refund_amount, result.previous_status)
         return _reply([body], category, "cancelled via orders API", flags)
     if result.outcome == "not_cancellable":
         info = STATUS_SK.get(result.current_status or "")
