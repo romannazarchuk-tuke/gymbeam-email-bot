@@ -36,6 +36,8 @@ digraph flows {
     c_many   [label="ESCALATE: several numbers,\nwhich one to cancel?", fillcolor="#f4c7c3"];
     c_change [label="Also change words?\n(zmeniť, upraviť, adresa)"];
     c_mixed  [label="ESCALATE: cancel or change?\nneeds a human", fillcolor="#f4c7c3"];
+    c_word   [label="Explicit cancel word?\n(zruš*, storn*)\nthe LLM label alone never cancels"];
+    c_noword [label="ESCALATE: cancel without\nan explicit cancel word", fillcolor="#f4c7c3"];
     c_api    [label="POST orders API\n{\"order_number\": \"...\"}\noutcome from JSON body only", fillcolor="#c9daf8"];
     c_ok     [label="REPLY: order cancelled\n(refund amount never shown)", fillcolor="#c6e9c4"];
     c_status [label="current_status known\nand non-cancellable?"];
@@ -48,7 +50,9 @@ digraph flows {
     c_count  -> c_many   [label=" 2 or more"];
     c_count  -> c_change [label=" exactly 1"];
     c_change -> c_mixed  [label=" yes"];
-    c_change -> c_api    [label=" no"];
+    c_change -> c_word   [label=" no"];
+    c_word   -> c_noword [label=" no"];
+    c_word   -> c_api    [label=" yes"];
     c_api    -> c_ok     [label=" success +\n same order"];
     c_api    -> c_status [label=" ORDER_NOT_\n CANCELLABLE"];
     c_api    -> c_nf     [label=" ORDER_NOT_\n FOUND"];
@@ -129,9 +133,10 @@ digraph flows {
   {c_not c_odd} -> {p_health s_esc f_llm r_ref o_mod o_kind} [style=invis];
 
   // ---------------------------------------------------------------- shared end
-  wrap [label="_reply(): every customer reply\n\"Ahoj,\" + calming phrase if angry + body\n+ health sentence if health flag (not on the health reply)\n+ \"Tím zákazníckej podpory\"",
+  wrap [label="every green REPLY is wrapped by _reply():\n\"Ahoj,\" + calming phrase if angry + body\n+ health sentence if health flag (not on the health reply)\n+ \"Tím zákazníckej podpory\"",
         fillcolor="#c6e9c4", penwidth=2];
-  {c_ask c_ok c_not c_nf r_faq k_reply p_reply f_reply} -> wrap [color="#9bbf99", arrowsize=0.6];
+  // Layout only: _reply() sits under the second row, without edges crossing the picture.
+  {f_reply f_esc o_esc r_faq p_reply s_esc} -> wrap [style=invis];
 
   // Single turn: asking the customer for data ends this run; the answer is a new email.
   c_ask -> start [style=dashed, constraint=false, color="#3c78d8", fontcolor="#3c78d8",
