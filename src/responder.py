@@ -17,9 +17,9 @@ from src.faq import FaqEntry, load_faq
 from src.guardrails import Flags, compute_flags
 from src.llm import chat_json, wrap_untrusted
 from src.orders_api import STATUS_SK, cancel_order
+from src.reply_validator import RETURN_ADDRESS
 from src.taxonomy import Category
 
-RETURN_ADDRESS = "E-shop, Hlavná 1, 040 01 Košice"
 NO_ORDER_NUMBER = "číslo tvojej objednávky"
 
 TEMPLATES: dict[str, str] = {

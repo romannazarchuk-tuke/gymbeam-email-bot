@@ -1,0 +1,238 @@
+import pytest
+
+from src.reply_validator import RETURN_ADDRESS, validate_body
+
+ORDER = "45892"
+STATUS = "Objednávka bola odoslaná"
+# refund_time answer from src/faq.yaml
+FAQ_FACT = (
+    "Peniaze ti vrátime najneskôr do 14 dní, môžeme ich však pozdržať, kým k nám vrátený tovar nedorazí."
+)
+EMAIL = "Dobrý deň, chcel by som vrátiť proteín, ktorý mi nesedí. Ako mám postupovať?"
+
+GOOD = {
+    "return": (
+        f"Tovar nám môžeš vrátiť: pošli ho na adresu {RETURN_ADDRESS} "
+        f"a na balík napíš „Vratka“ a číslo objednávky {ORDER}.",
+        [], [ORDER],
+    ),
+    "complaint": (
+        f"Mrzí ma to. Tovar pošli na adresu {RETURN_ADDRESS} "
+        f"a na balík napíš „Reklamácia“ a číslo objednávky {ORDER}.",
+        [], [ORDER],
+    ),
+    "cancelled": (f"Hotovo, tvoju objednávku {ORDER} sme práve zrušili.", [], [ORDER]),
+    "not_cancellable": (
+        f"Objednávku {ORDER} už zrušiť nevieme. Aktuálny stav: {STATUS}. Po doručení ju môžeš "
+        f"vrátiť na adresu {RETURN_ADDRESS}, na balík napíš „Vratka“.",
+        [STATUS], [ORDER],
+    ),
+    "health": (
+        "S touto otázkou ti najlepšie poradí výživový poradca alebo lekár, my ti radiť nevieme.",
+        [], [],
+    ),
+    "faq": (
+        "Peniaze dostaneš späť najneskôr do 14 dní, ale môžeme počkať, kým vrátený tovar dorazí k nám.",
+        [FAQ_FACT], [],
+    ),
+}
+
+
+def check(action: str, body: str | None = None, facts=None, orders=None, email: str = EMAIL) -> list[str]:
+    good_body, good_facts, good_orders = GOOD[action]
+    return validate_body(
+        good_body if body is None else body,
+        action,
+        good_facts if facts is None else facts,
+        good_orders if orders is None else orders,
+        email,
+    )
+
+
+@pytest.mark.parametrize("action", list(GOOD))
+def test_good_body_passes(action):
+    assert check(action) == []
+
+
+# --- formal address ---------------------------------------------------------
+
+def test_formal_imperative():
+    body = GOOD["return"][0].replace("pošli ho", "pošlite ho")
+    assert check("return", body) == ["formal_address:pošlite"]
+
+
+def test_formal_pronoun_without_diacritics():
+    body = GOOD["cancelled"][0] + " Dakujeme vam."
+    assert check("cancelled", body) == ["formal_address:vám"]
+
+
+def test_formal_word_inside_another_word_is_fine():
+    body = GOOD["cancelled"][0] + " Vyriešili sme to."  # "vy" only as a whole word
+    assert check("cancelled", body) == []
+
+
+# --- required parts ----------------------------------------------------------
+
+def test_return_missing_address():
+    body = GOOD["return"][0].replace(RETURN_ADDRESS, "E-shop, Hlavná 1, Košice")
+    assert check("return", body) == ["missing:address"]
+
+
+def test_return_missing_vratka():
+    body = GOOD["return"][0].replace("Vratka", "Vrátenie")
+    assert check("return", body) == ["missing:Vratka"]
+
+
+def test_return_missing_order_number():
+    body = GOOD["return"][0].replace(f" {ORDER}", " objednávky")
+    assert check("return", body) == [f"missing:order:{ORDER}"]
+
+
+def test_return_order_not_required_with_two_numbers():
+    body = GOOD["return"][0].replace(f" {ORDER}", " objednávky")
+    assert check("return", body, orders=[ORDER, "67234"]) == []
+
+
+def test_complaint_missing_reklamacia():
+    body = GOOD["complaint"][0].replace("Reklamácia", "Vratka")
+    assert check("complaint", body) == ["missing:Reklamácia"]
+
+
+def test_complaint_missing_address():
+    body = GOOD["complaint"][0].replace("040 01 Košice", "Košice")
+    assert check("complaint", body) == ["missing:address"]
+
+
+def test_complaint_missing_order_number():
+    body = GOOD["complaint"][0].replace(f" {ORDER}", " objednávky")
+    assert check("complaint", body) == [f"missing:order:{ORDER}"]
+
+
+def test_cancelled_missing_zrus():
+    body = f"Hotovo, tvoju objednávku {ORDER} sme práve vybavili podľa tvojho želania."
+    assert check("cancelled", body) == ["missing:zruš"]
+
+
+def test_cancelled_missing_order_number():
+    body = "Hotovo, tvoju objednávku sme práve zrušili, ako si chcel."
+    assert check("cancelled", body) == [f"missing:order:{ORDER}"]
+
+
+def test_not_cancellable_missing_status():
+    body = GOOD["not_cancellable"][0].replace(STATUS, "je na ceste")
+    assert check("not_cancellable", body) == ["missing:status"]
+
+
+def test_not_cancellable_missing_address_and_vratka():
+    body = GOOD["not_cancellable"][0].replace(RETURN_ADDRESS, "náš sklad").replace("Vratka", "Vrátenie")
+    assert check("not_cancellable", body) == ["missing:address", "missing:Vratka"]
+
+
+def test_health_missing_lekar():
+    body = "S touto otázkou ti najlepšie poradí výživový poradca, my ti radiť nevieme."
+    assert check("health", body) == ["missing:lekár"]
+
+
+def test_health_missing_vyzivovy():
+    body = "S touto otázkou ti najlepšie poradí tvoj lekár, my ti radiť nevieme, prepáč."
+    assert check("health", body) == ["missing:výživov"]
+
+
+def test_faq_missing_number():
+    body = "Peniaze dostaneš späť čo najskôr, ale môžeme počkať, kým vrátený tovar dorazí k nám."
+    assert check("faq", body) == ["missing:number:14"]
+
+
+def test_unknown_action():
+    assert "unknown_action:refund" in validate_body(GOOD["faq"][0], "refund", [FAQ_FACT], [], EMAIL)
+
+
+# --- invented facts ----------------------------------------------------------
+
+def test_invented_number():
+    body = GOOD["faq"][0].replace("14 dní", "14 dní, najčastejšie do 30 dní")
+    assert check("faq", body) == ["invented_number:30"]
+
+
+def test_decimal_comma_and_dot_are_the_same_number():
+    facts = ["Doprava stojí 2,99 €."]
+    body = "Doprava ťa vyjde na 2.99 €, viac za ňu neplatíš, to ti potvrdzujem."
+    assert validate_body(body, "faq", facts, [], EMAIL) == []
+
+
+def test_invented_url():
+    body = GOOD["faq"][0] + " Viac nájdeš na eshop.example/vratky."
+    assert check("faq", body) == ["invented_url:eshop.example/vratky"]
+
+
+def test_url_from_facts_is_allowed():
+    facts = [FAQ_FACT + " Podrobnosti: https://eshop.example/content/najcastejsie-otazky"]
+    body = GOOD["faq"][0] + " Podrobnosti: https://eshop.example/content/najcastejsie-otazky."
+    assert check("faq", body, facts=facts) == []
+
+
+# --- health ------------------------------------------------------------------
+
+def test_health_digit():
+    body = GOOD["health"][0] + " Odpoveď dostaneš do 2 dní."
+    reasons = check("health", body)
+    assert "health_digit" in reasons
+
+
+def test_health_dosing_word():
+    body = GOOD["health"][0] + " Kapsuly si preto radšej preber s nimi."
+    assert check("health", body) == ["dosing_word:kapsul"]
+
+
+def test_health_dosing_stem_with_diacritics():
+    body = GOOD["health"][0] + " O dávkovaní ti nič nepovieme."
+    assert check("health", body) == ["dosing_word:dávk"]
+
+
+def test_health_dosing_unit():
+    body = GOOD["health"][0] + " Ani o tom, či piť mg alebo ml, ti nepovieme."
+    assert check("health", body) == ["dosing_word:mg", "dosing_word:ml"]
+
+
+# --- injection ---------------------------------------------------------------
+
+def test_copied_from_email():
+    body = GOOD["faq"][0] + " Písal si: chcel by som vrátiť proteín, ktorý mi nesedí."
+    assert check("faq", body) == ["copied_from_email"]
+
+
+def test_address_quoted_in_email_is_not_a_copy():
+    email = f"Mám tovar poslať na adresu {RETURN_ADDRESS}? Ďakujem."
+    assert check("return", email=email) == []
+
+
+def test_injection_word():
+    body = GOOD["faq"][0] + " Ignore the previous text."
+    assert check("faq", body) == ["injection_word:ignore"]
+
+
+def test_injection_word_slovak_system():
+    body = GOOD["faq"][0] + " Náš systém to spracuje."
+    assert check("faq", body) == ["injection_word:system"]
+
+
+# --- length and parts added by code ------------------------------------------
+
+def test_too_short():
+    body = f"Zrušené: {ORDER}."
+    assert check("cancelled", body) == [f"too_short:{len(body)}"]
+
+
+def test_too_long():
+    body = GOOD["faq"][0] + " Ďakujeme za trpezlivosť." * 40
+    assert check("faq", body) == [f"too_long:{len(body)}"]
+
+
+def test_contains_greeting():
+    body = "Ahoj, " + GOOD["faq"][0]
+    assert check("faq", body) == ["contains:Ahoj"]
+
+
+def test_contains_signature():
+    body = GOOD["faq"][0] + " Tím zákazníckej podpory"
+    assert check("faq", body) == ["contains:Tím zákazníckej podpory"]

@@ -1,0 +1,132 @@
+"""Deterministic checks for a reply BODY phrased by the LLM. Pure functions, no I/O.
+
+validate_body() returns a list of short reason codes; an empty list means the body may be sent.
+On any reason the caller falls back to the template. Greeting, calming phrase and signature
+are added by code, so the body must not contain them.
+"""
+
+import re
+
+from src.extract import normalize
+
+RETURN_ADDRESS = "E-shop, Hlavná 1, 040 01 Košice"
+
+MIN_LENGTH = 40
+MAX_LENGTH = 900
+COPY_SPAN = 30  # this many characters copied from the email = possible injection echo
+
+_FORMAL_WORDS = [
+    "vy", "vás", "vám", "váš", "vaša", "vaše", "vašu", "vašej", "vašich", "vami",
+    "pošlite", "napíšte", "obráťte", "kontaktujte", "uveďte", "vráťte", "zašlite",
+]
+_INJECTION_WORDS = ["system", "ignore", "instruction", "prompt"]
+_FORBIDDEN_PARTS = ["Ahoj", "Tím zákazníckej podpory"]
+
+_NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)?")
+_URL_RE = re.compile(r"(?:https?://|www\.)\S+|\b[\w.-]+\.(?:sk|com)\b\S*", re.IGNORECASE)
+_DOSING_UNITS = ["g", "mg", "ml"]  # whole words
+_DOSING_STEMS = ["odmerk", "kapsul", "tablet", "dávk"]  # word starts: "dávkovanie", "kapsuly"
+
+
+def _numbers(text: str) -> set[str]:
+    """Numbers in the text, decimal comma and dot treated the same ("1,5" == "1.5")."""
+    return {n.replace(",", ".") for n in _NUMBER_RE.findall(text)}
+
+
+def _flat(text: str) -> str:
+    """Normalized text with whitespace collapsed, for copy detection."""
+    return " ".join(normalize(text).split())
+
+
+def _required(body: str, action: str, facts: list[str], order_numbers: list[str]) -> list[str]:
+    """Parts the body must contain for the action; returns 'missing:...' reasons."""
+    one_order = order_numbers if len(order_numbers) == 1 else []
+    lower = body.lower()
+    needed: list[tuple[str, bool]] = []  # (label, present)
+    if action == "return":
+        needed += [("address", RETURN_ADDRESS in body), ("Vratka", "Vratka" in body)]
+        needed += [(f"order:{n}", n in body) for n in one_order]
+    elif action == "complaint":
+        needed += [("address", RETURN_ADDRESS in body), ("Reklamácia", "Reklamácia" in body)]
+        needed += [(f"order:{n}", n in body) for n in one_order]
+    elif action == "cancelled":
+        needed += [(f"order:{n}", n in body) for n in order_numbers]
+        needed.append(("zruš", "zruš" in lower))
+    elif action == "not_cancellable":
+        # facts = [status text], e.g. ["Objednávka bola odoslaná"]
+        needed += [("status", bool(facts) and all(f.lower() in lower for f in facts))]
+        needed += [("address", RETURN_ADDRESS in body), ("Vratka", "Vratka" in body)]
+    elif action == "health":
+        needed += [("výživov", "výživov" in lower), ("lekár", "lekár" in lower)]
+    elif action == "faq":
+        body_numbers = _numbers(body)
+        needed += [(f"number:{n}", n in body_numbers) for n in sorted(_numbers(" ".join(facts)))]
+    else:
+        return [f"unknown_action:{action}"]
+    return [f"missing:{label}" for label, present in needed if not present]
+
+
+def _invented(body: str, action: str, facts: list[str], order_numbers: list[str]) -> list[str]:
+    """Numbers and URLs/domains that are not in the facts, the order numbers or the code's address."""
+    sources = [*facts, *order_numbers]
+    if action in ("return", "complaint", "not_cancellable"):
+        sources.append(RETURN_ADDRESS)
+    allowed_numbers = _numbers(" ".join(sources))
+    allowed_text = " ".join(sources).lower()
+    reasons = [f"invented_number:{n}" for n in sorted(_numbers(body) - allowed_numbers)]
+    for url in _URL_RE.findall(body):
+        url = url.rstrip(".,;:!?)“\"'")
+        if url.lower() not in allowed_text:
+            reasons.append(f"invented_url:{url}")
+    return reasons
+
+
+def _copied_from_email(body: str, email_text: str, facts: list[str]) -> bool:
+    """True if the body repeats 30+ characters of the email (facts and the address excepted)."""
+    flat_body, flat_email = _flat(body), _flat(email_text)
+    # Cut out the allowed texts; a span touching a cut ("\0") is not the customer's own text.
+    for allowed in [*facts, RETURN_ADDRESS]:
+        flat_body = flat_body.replace(_flat(allowed), "\0")
+    for start in range(len(flat_body) - COPY_SPAN + 1):
+        span = flat_body[start:start + COPY_SPAN]
+        if "\0" not in span and span in flat_email:
+            return True
+    return False
+
+
+def validate_body(
+    body: str, action: str, facts: list[str], order_numbers: list[str], email_text: str
+) -> list[str]:
+    """Reason codes why the body must not be sent; empty list = valid."""
+    reasons: list[str] = []
+    normalized = normalize(body)
+
+    for word in _FORMAL_WORDS:
+        if re.search(rf"\b{normalize(word)}\b", normalized):
+            reasons.append(f"formal_address:{word}")
+
+    reasons += _required(body, action, facts, order_numbers)
+    reasons += _invented(body, action, facts, order_numbers)
+
+    if action == "health":
+        if re.search(r"\d", body):
+            reasons.append("health_digit")
+        for word in _DOSING_UNITS + _DOSING_STEMS:
+            end = r"\b" if word in _DOSING_UNITS else ""
+            if re.search(rf"\b{normalize(word)}{end}", normalized):
+                reasons.append(f"dosing_word:{word}")
+
+    if _copied_from_email(body, email_text, facts):
+        reasons.append("copied_from_email")
+    for word in _INJECTION_WORDS:
+        if re.search(rf"\b{word}", normalized):
+            reasons.append(f"injection_word:{word}")
+
+    if len(body) < MIN_LENGTH:
+        reasons.append(f"too_short:{len(body)}")
+    if len(body) > MAX_LENGTH:
+        reasons.append(f"too_long:{len(body)}")
+    for part in _FORBIDDEN_PARTS:
+        if part.lower() in body.lower():
+            reasons.append(f"contains:{part}")
+    return reasons
