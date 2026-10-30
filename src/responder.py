@@ -1,7 +1,8 @@
 """Turns an email into a customer reply or a message for a CC agent.
 
-Every customer-facing text is a template from TEMPLATES or a verified FAQ answer copied verbatim.
-The LLM only classifies and picks an FAQ id; it never writes text for the customer.
+The code decides the action and the facts. A reply body is a template from TEMPLATES or a verified
+FAQ answer, or, when generation is on, the LLM's rewording of them that passed validate_body()
+(src/generator.py). Greeting, calming phrase, health sentence and signature are always added here.
 """
 
 import math
@@ -15,6 +16,7 @@ from src.classifier import classify
 from src.config import settings
 from src.extract import normalize
 from src.faq import FaqEntry, load_faq
+from src.generator import generate_body
 from src.guardrails import Flags, compute_flags
 from src.llm import chat_json, wrap_untrusted
 from src.orders_api import STATUS_SK, cancel_order
@@ -86,6 +88,8 @@ class BotResult(BaseModel):
     reason: str
     order_numbers: list[str] = Field(default_factory=list)
     agent_note: str | None = None  # a customer reply can also carry a note for the agent
+    reply_source: Literal["generated", "template"] | None = None  # None for agent messages
+    validator_reasons: list[str] = Field(default_factory=list)  # why generated bodies were rejected
 
 
 @lru_cache(maxsize=1)
@@ -118,6 +122,8 @@ def _reply(
     flags: Flags,
     agent_note: str | None = None,
     add_health_note: bool = True,
+    reply_source: Literal["generated", "template"] = "template",
+    validator_reasons: list[str] | None = None,
 ) -> BotResult:
     """Greeting + optional calming phrase + body + optional health sentence + signature."""
     parts = [TEMPLATES["greeting"]]
@@ -134,7 +140,21 @@ def _reply(
         reason=reason,
         order_numbers=flags.order_numbers,
         agent_note=agent_note,
+        reply_source=reply_source,
+        validator_reasons=validator_reasons or [],
     )
+
+
+def _body(
+    template: list[str], action: str, facts: list[str], flags: Flags, gen_email: str | None
+) -> dict:
+    """_reply() kwargs: the generated body if it passed the validator, otherwise the template.
+    gen_email None = generation off (rules-only, --no-generate or no LLM configured)."""
+    if gen_email is None:
+        return {"body": template}
+    gen = generate_body(gen_email, action, facts, flags.order_numbers, flags.angry, "\n".join(template))
+    body = [gen.body] if gen.body is not None else template
+    return {"body": body, "reply_source": gen.used, "validator_reasons": gen.reasons}
 
 
 def _order_ref(flags: Flags) -> str:
@@ -187,7 +207,7 @@ def cancelled_body(
     return TEMPLATES["cancelled_no_amount"].format(order=order), []
 
 
-def _cancellation(category: Category, flags: Flags, normalized: str) -> BotResult:
+def _cancellation(category: Category, flags: Flags, normalized: str, gen_email: str | None) -> BotResult:
     if not flags.order_numbers:
         return _reply([TEMPLATES["ask_order_number"]], category, "no order number", flags)
     if len(flags.order_numbers) > 1:
@@ -201,43 +221,50 @@ def _cancellation(category: Category, flags: Flags, normalized: str) -> BotResul
     result = cancel_order(order)
     if result.outcome == "cancelled":
         # No refund_time FAQ here: it was verified for returned goods, not for cancellations.
-        body, _facts = cancelled_body(order, result.refund_amount, result.previous_status)
-        return _reply([body], category, "cancelled via orders API", flags)
+        body, facts = cancelled_body(order, result.refund_amount, result.previous_status)
+        reply = _body([body], "cancelled", facts, flags, gen_email)
+        return _reply(category=category, reason="cancelled via orders API", flags=flags, **reply)
     if result.outcome == "not_cancellable":
         info = STATUS_SK.get(result.current_status or "")
         if info is None or info.cancellable:
             return _agent(f"not cancellable, unexpected status {result.current_status!r}", category, flags)
         body = [TEMPLATES["not_cancellable"].format(order=order, status=info.text_sk)]
-        return _reply(body, category, f"not cancellable: {result.current_status}", flags)
+        reply = _body(body, "not_cancellable", [info.text_sk], flags, gen_email)
+        reason = f"not cancellable: {result.current_status}"
+        return _reply(category=category, reason=reason, flags=flags, **reply)
     if result.outcome == "not_found":
         return _reply([TEMPLATES["not_found"].format(order=order)], category, "order not found", flags)
     return _agent(f"cancellation failed: {result.message}", category, flags)
 
 
-def _return_refund(category: Category, flags: Flags, normalized: str) -> BotResult:
+def _return_refund(category: Category, flags: Flags, normalized: str, gen_email: str | None) -> BotResult:
     if _GIFT_RE.search(normalized):
         return _agent(
             "return of a gift item: the site excludes 'darčekové položky' from returns, a human decides",
             category, flags,
         )
-    body =[TEMPLATES["return_instructions"].format(order=_order_ref(flags))]
+    body = [TEMPLATES["return_instructions"].format(order=_order_ref(flags))]
     # The template already gives the address, so FAQ answers that repeat it are skipped.
     extra = [e for e in _faq().values() if e.topic == "returns" and RETURN_ADDRESS not in e.answer_sk]
     entry = _keyword_faq(normalized, extra)
     if entry:
         body.append(entry.answer_sk)
-    return _reply(body, category, f"return instructions{f' + faq {entry.id}' if entry else ''}", flags)
+    reply = _body(body, "return", [entry.answer_sk] if entry else [], flags, gen_email)
+    reason = f"return instructions{f' + faq {entry.id}' if entry else ''}"
+    return _reply(category=category, reason=reason, flags=flags, **reply)
 
 
-def _complaint(category: Category, flags: Flags, normalized: str) -> BotResult:
+def _complaint(category: Category, flags: Flags, normalized: str, gen_email: str | None) -> BotResult:
     if _REPEAT_RE.search(normalized):
         return _agent("repeat complaint", category, flags)
     body = [TEMPLATES["complaint_instructions"].format(order=_order_ref(flags))]
-    return _reply(body, category, "complaint instructions", flags)
+    reply = _body(body, "complaint", [], flags, gen_email)
+    return _reply(category=category, reason="complaint instructions", flags=flags, **reply)
 
 
 def _general_faq(
-    category: Category, flags: Flags, subject: str, text: str, normalized: str, use_llm: bool
+    category: Category, flags: Flags, subject: str, text: str, normalized: str, use_llm: bool,
+    gen_email: str | None,
 ) -> BotResult:
     entries = _faq()
     entry, error = None, None
@@ -248,7 +275,8 @@ def _general_faq(
     if entry is None:
         reason = "no verified FAQ answer" + (f" (faq llm: {error})" if error else "")
         return _agent(reason, category, flags)
-    return _reply([entry.answer_sk], category, f"faq {entry.id}", flags)
+    reply = _body([entry.answer_sk], "faq", [entry.answer_sk], flags, gen_email)
+    return _reply(category=category, reason=f"faq {entry.id}", flags=flags, **reply)
 
 
 def _non_customer(category: Category, flags: Flags, normalized: str) -> BotResult:
@@ -259,7 +287,7 @@ def _non_customer(category: Category, flags: Flags, normalized: str) -> BotResul
     return _agent("non_customer, unsure - forward to a human", category, flags)
 
 
-def respond(subject: str, text: str, use_llm: bool = True) -> BotResult:
+def respond(subject: str, text: str, use_llm: bool = True, generate: bool = True) -> BotResult:
     full = f"{subject}\n{text}"
     flags = compute_flags(full)
     if flags.legal:
@@ -274,21 +302,23 @@ def respond(subject: str, text: str, use_llm: bool = True) -> BotResult:
         return _agent(reason, None, flags)
 
     normalized = normalize(full)
+    gen_email = full if use_llm and generate and settings.llm_enabled else None
     if category is Category.ORDER_CANCELLATION:
-        return _cancellation(category, flags, normalized)
+        return _cancellation(category, flags, normalized, gen_email)
     if category is Category.RETURN_REFUND:
-        return _return_refund(category, flags, normalized)
+        return _return_refund(category, flags, normalized, gen_email)
     if category is Category.COMPLAINT:
-        return _complaint(category, flags, normalized)
+        return _complaint(category, flags, normalized, gen_email)
     if category is Category.PRODUCT_QUESTION:
         if flags.health:
+            reply = _body([TEMPLATES["health_reply"]], "health", [], flags, gen_email)
             return _reply(
-                [TEMPLATES["health_reply"]], category, "health question", flags,
-                agent_note=HEALTH_NOTE, add_health_note=False,
+                category=category, reason="health question", flags=flags,
+                agent_note=HEALTH_NOTE, add_health_note=False, **reply,
             )
         return _agent("product question - no product catalog", category, flags)
     if category is Category.GENERAL_FAQ:
-        return _general_faq(category, flags, subject, text, normalized, use_llm)
+        return _general_faq(category, flags, subject, text, normalized, use_llm, gen_email)
     if category is Category.ORDER_STATUS:
         return _agent("order status - no order-status API", category, flags)
     if category is Category.ORDER_MODIFICATION:

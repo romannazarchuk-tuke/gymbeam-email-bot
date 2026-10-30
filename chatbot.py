@@ -16,7 +16,9 @@ EXIT_WORD = "exit"
 def format_result(result: BotResult) -> str:
     if result.kind == "agent_message":
         return f"[SPRÁVA PRE CC AGENTA] {result.text}"
-    out = f"[ODPOVEĎ PRE ZÁKAZNÍKA]\n{result.text}"
+    out = f"[ODPOVEĎ PRE ZÁKAZNÍKA]\n{result.text}\n\nreply_source: {result.reply_source}"
+    if result.validator_reasons:
+        out += f" (rejected: {', '.join(result.validator_reasons)})"
     if result.agent_note:
         note = agent_line(result.agent_note, result.category, result.order_numbers)
         out += f"\n\n[SPRÁVA PRE CC AGENTA] {note}"
@@ -44,18 +46,22 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--text", help="answer one email and exit")
     parser.add_argument("--rules-only", action="store_true", help="do not use the LLM")
+    parser.add_argument(
+        "--no-generate", action="store_true", help="LLM classifies only; reply bodies are templates"
+    )
     args = parser.parse_args()
+    generate = not args.no_generate
 
     use_llm = settings.llm_enabled and not args.rules_only
     print(f"Mode: LLM ({settings.LLM_MODEL})" if use_llm else "Mode: rules-only")
 
     if args.text is not None:
-        print(format_result(respond("", args.text, use_llm)))
+        print(format_result(respond("", args.text, use_llm, generate)))
         return
 
     print('Paste an email, finish it with an empty line. "exit" quits.')
     while (email := read_email()) is not None:
-        print(format_result(respond("", email, use_llm)) + "\n")
+        print(format_result(respond("", email, use_llm, generate)) + "\n")
 
 
 if __name__ == "__main__":

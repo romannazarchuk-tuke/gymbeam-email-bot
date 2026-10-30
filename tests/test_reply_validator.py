@@ -113,9 +113,25 @@ def test_cancelled_refund_amount_from_facts():
     body = f"Hotovo, objednávku {ORDER} sme zrušili. Vrátime ti 45,99 €."
     assert check("cancelled", body, facts=["45,99", "€"]) == []
     other = body.replace("45,99", "50,00")
-    assert check("cancelled", other, facts=["45,99", "€"]) == ["invented_number:50.00"]
+    assert check("cancelled", other, facts=["45,99", "€"]) == ["missing:amount", "invented_number:50.00"]
     # no facts -> neither the amount nor the currency is allowed
     assert check("cancelled", body) == ["invented_number:45.99", "promise:€"]
+
+
+def test_cancelled_missing_amount():
+    body = f"Hotovo, objednávku {ORDER} sme zrušili. Peniaze ti vrátime v €."
+    assert check("cancelled", body, facts=["45,99", "€"]) == ["missing:amount"]
+
+
+def test_cancelled_missing_euro_sign():
+    body = f"Hotovo, objednávku {ORDER} sme zrušili. Vrátime ti 45,99."
+    assert check("cancelled", body, facts=["45,99", "€"]) == ["missing:€"]
+
+
+def test_cancelled_without_amount_facts_requires_no_amount():
+    body = f"Hotovo, tvoju objednávku {ORDER} sme práve zrušili."
+    reasons = check("cancelled", body, facts=[])
+    assert "missing:amount" not in reasons and "missing:€" not in reasons
 
 
 def test_cancelled_missing_zrus():
@@ -218,9 +234,10 @@ def test_promise_backed_by_faq_fact():
     assert validate_body(body, "faq", facts, [], EMAIL) == []
 
 
-def test_eur_allowed_with_refund_amount_from_api():
+def test_eur_without_euro_sign_is_missing_euro():
+    # "eur" is backed by the refund amount (no promise), but the € sign from the facts is required.
     body = f"Hotovo, objednávku {ORDER} sme zrušili. Vrátime ti 45,99 eur."
-    assert check("cancelled", body, facts=["45,99", "€"]) == []
+    assert check("cancelled", body, facts=["45,99", "€"]) == ["missing:€"]
 
 
 # --- health ------------------------------------------------------------------

@@ -1,0 +1,212 @@
+"""Grounded reply generation: the LLM is patched, nothing calls the network."""
+
+import sys
+
+import pytest
+
+import chatbot
+import src.generator as generator
+import src.responder as responder
+from src.classifier import Classified
+from src.config import Settings
+from src.generator import GeneratedBody, generate_body
+from src.llm import LLMResult
+from src.orders_api import CancelResult
+from src.reply_validator import RETURN_ADDRESS
+from src.responder import TEMPLATES, respond
+from src.taxonomy import Category
+
+LLM_ON = Settings(LLM_BASE_URL="http://fake", LLM_MODEL="fake")
+ORDER = "59643"  # email 13: one BCAA package is missing
+GOOD_COMPLAINT = (
+    "Mrzí ma, že ti chýba jedno balenie. Reklamáciu vybavíš tak, že tovar pošleš na adresu "
+    f"{RETURN_ADDRESS} a na balík napíšeš „Reklamácia“ a číslo objednávky {ORDER}."
+)
+BAD = "Ahoj, pošlite nám to hneď."  # greeting, formal "pošlite", promise "hneď", too short
+COMPLAINT_TEMPLATE = TEMPLATES["complaint_instructions"].format(order=f"číslo objednávky {ORDER}")
+
+
+class FakeLLM:
+    """Returns the queued bodies (or LLM errors) in order and records every call."""
+
+    def __init__(self, *replies: str | LLMResult):
+        self.replies = list(replies)
+        self.calls: list[tuple[str, str]] = []
+
+    def __call__(self, system, user, schema, *args):
+        self.calls.append((system, user))
+        reply = self.replies.pop(0)
+        if isinstance(reply, LLMResult):
+            return reply
+        return LLMResult(data=GeneratedBody(body_sk=reply), attempts=1)
+
+
+@pytest.fixture
+def fake_llm(monkeypatch):
+    """fake_llm(*replies) -> FakeLLM patched into the generator."""
+    def install(*replies):
+        fake = FakeLLM(*replies)
+        monkeypatch.setattr(generator, "chat_json", fake)
+        return fake
+    return install
+
+
+@pytest.fixture
+def llm_on(monkeypatch):
+    monkeypatch.setattr(responder, "settings", LLM_ON)
+
+
+def force_category(monkeypatch, category: Category):
+    monkeypatch.setattr(responder, "classify", lambda *args: Classified(category, "llm", "forced"))
+
+
+def complaint(email_text: str):
+    return generate_body(email_text, "complaint", [], [ORDER], False, COMPLAINT_TEMPLATE)
+
+
+# --- generate_body -----------------------------------------------------------
+
+def test_good_body_is_generated(fake_llm, email):
+    fake = fake_llm(GOOD_COMPLAINT)
+    result = complaint(email(13))
+    assert (result.used, result.body, result.attempts, result.reasons) == ("generated", GOOD_COMPLAINT, 1, [])
+    system, user = fake.calls[0]
+    assert COMPLAINT_TEMPLATE in system
+    assert user.startswith("<email>") and email(13) in user
+
+
+def test_bad_then_good_retries_with_reasons(fake_llm, email):
+    fake = fake_llm(BAD, GOOD_COMPLAINT)
+    result = complaint(email(13))
+    assert (result.used, result.body, result.attempts) == ("generated", GOOD_COMPLAINT, 2)
+    assert "contains:Ahoj" in result.reasons  # the rejected first attempt stays visible
+    assert "contains:Ahoj" in fake.calls[1][0]  # the retry gets the reasons as feedback
+    assert "contains:Ahoj" not in fake.calls[0][0]
+
+
+def test_bad_twice_falls_back_to_template(fake_llm, email):
+    fake = fake_llm(BAD, BAD)
+    result = complaint(email(13))
+    assert (result.used, result.body, result.attempts) == ("template", None, 2)
+    assert "formal_address:pošlite" in result.reasons and "promise:hned" in result.reasons
+    assert len(fake.calls) == 2
+
+
+def test_llm_error_falls_back_to_template(fake_llm, email):
+    fake = fake_llm(LLMResult(error="llm_unavailable: APITimeoutError", attempts=1))
+    result = complaint(email(13))
+    assert (result.used, result.body, result.attempts) == ("template", None, 1)
+    assert result.reasons == ["llm_error: llm_unavailable: APITimeoutError"]
+    assert len(fake.calls) == 1  # chat_json already retried; no second generation
+
+
+# --- respond -----------------------------------------------------------------
+
+def test_respond_uses_generated_body(monkeypatch, fake_llm, llm_on, email, subject):
+    fake_llm(GOOD_COMPLAINT)
+    force_category(monkeypatch, Category.COMPLAINT)
+    result = respond(subject(13), email(13))
+    assert result.reply_source == "generated"
+    assert result.text == "\n\n".join([TEMPLATES["greeting"], GOOD_COMPLAINT, TEMPLATES["signature"]])
+
+
+def test_respond_template_after_two_bad_bodies(monkeypatch, fake_llm, llm_on, email, subject):
+    fake_llm(BAD, BAD)
+    force_category(monkeypatch, Category.COMPLAINT)
+    result = respond(subject(13), email(13))
+    assert result.reply_source == "template"
+    assert COMPLAINT_TEMPLATE in result.text and BAD not in result.text
+    assert "contains:Ahoj" in result.validator_reasons
+
+
+def test_angry_customer_gets_calming_phrase_from_code(monkeypatch, fake_llm, llm_on):
+    fake = fake_llm(GOOD_COMPLAINT)
+    force_category(monkeypatch, Category.COMPLAINT)
+    result = respond("", f"PRIŠLO MI LEN JEDNO BALENIE BCAA!!! OBJEDNÁVKA {ORDER}")
+    assert result.reply_source == "generated"
+    assert result.text.split("\n\n")[:3] == [TEMPLATES["greeting"], TEMPLATES["calming"], GOOD_COMPLAINT]
+    assert generator.UPSET in fake.calls[0][0]
+
+
+@pytest.mark.parametrize("use_llm, generate", [(False, True), (True, False)])
+def test_rules_only_and_no_generate_never_call_the_llm(
+    monkeypatch, fake_llm, llm_on, email, subject, use_llm, generate
+):
+    fake = fake_llm()
+    force_category(monkeypatch, Category.COMPLAINT)
+    result = respond(subject(13), email(13), use_llm=use_llm, generate=generate)
+    assert result.reply_source == "template"
+    assert COMPLAINT_TEMPLATE in result.text
+    assert fake.calls == []
+
+
+def test_llm_not_configured_never_calls_the_llm(monkeypatch, fake_llm, email, subject):
+    fake = fake_llm()  # responder.settings is empty (conftest)
+    force_category(monkeypatch, Category.COMPLAINT)
+    assert respond(subject(13), email(13)).reply_source == "template"
+    assert fake.calls == []
+
+
+def test_legal_email_is_never_generated(fake_llm, llm_on):
+    fake = fake_llm()
+    result = respond("", f"Chýba mi tovar z objednávky {ORDER}, inak idem na súd.")
+    assert result.kind == "agent_message" and result.reply_source is None
+    assert fake.calls == []
+
+
+def test_chatbot_no_generate_flag(monkeypatch, capsys, fake_llm, llm_on, email):
+    fake = fake_llm()
+    force_category(monkeypatch, Category.COMPLAINT)
+    monkeypatch.setattr(chatbot, "settings", LLM_ON)
+    monkeypatch.setattr(sys, "argv", ["chatbot.py", "--text", email(13), "--no-generate"])
+    chatbot.main()
+    assert "reply_source: template" in capsys.readouterr().out
+    assert fake.calls == []
+
+
+# --- cancellation: facts from cancelled_body ---------------------------------
+
+CANCEL_EMAIL = "Prosím, zruš moju objednávku 45892."
+CANCELLED_WITH_AMOUNT = "Hotovo, tvoju objednávku 45892 sme zrušili. Vrátime ti 45,99 €."
+
+
+@pytest.fixture
+def cancelled(monkeypatch, llm_on):
+    """cancelled(previous_status): the orders API reports a successful cancellation."""
+    def install(previous_status: str = "processing"):
+        monkeypatch.setattr(
+            responder, "cancel_order",
+            lambda order: CancelResult(
+                outcome="cancelled", previous_status=previous_status, refund_amount=45.99, message="ok"
+            ),
+        )
+        force_category(monkeypatch, Category.ORDER_CANCELLATION)
+    return install
+
+
+def test_cancelled_amount_facts_reach_the_validator(cancelled, fake_llm):
+    cancelled()
+    fake = fake_llm(CANCELLED_WITH_AMOUNT)
+    result = respond("", CANCEL_EMAIL)
+    assert result.reply_source == "generated"
+    assert CANCELLED_WITH_AMOUNT in result.text
+    assert "- 45,99\n- €" in fake.calls[0][0]
+
+
+def test_cancelled_body_without_amount_falls_back(cancelled, fake_llm):
+    cancelled()
+    no_amount = "Hotovo, tvoju objednávku 45892 sme zrušili, peniaze sa ti vrátia na účet."
+    fake_llm(no_amount, no_amount)
+    result = respond("", CANCEL_EMAIL)
+    assert result.reply_source == "template"
+    assert "missing:amount" in result.validator_reasons and "missing:€" in result.validator_reasons
+    assert TEMPLATES["cancelled"].format(order="45892", amount="45,99") in result.text
+
+
+def test_pending_payment_amount_is_rejected(cancelled, fake_llm):
+    cancelled("pending_payment")  # nothing was paid: facts are [] and no amount may be promised
+    fake_llm(CANCELLED_WITH_AMOUNT, CANCELLED_WITH_AMOUNT)
+    result = respond("", CANCEL_EMAIL)
+    assert result.reply_source == "template"
+    assert "invented_number:45.99" in result.validator_reasons and "promise:€" in result.validator_reasons
+    assert TEMPLATES["cancelled_no_amount"].format(order="45892") in result.text

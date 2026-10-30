@@ -80,6 +80,10 @@ def _required(body: str, action: str, facts: list[str], order_numbers: list[str]
     elif action == "cancelled":
         needed += [(f"order:{n}", n in body) for n in order_numbers]
         needed.append(("zruš", "zruš" in lower))
+        # facts = [amount, "€"] from the API's refund_amount: the exact amount and the € sign.
+        needed += [("amount", f in body) for f in facts if _NUMBER_RE.fullmatch(f)]
+        if "€" in facts:
+            needed.append(("€", "€" in body))
     elif action == "not_cancellable":
         # facts = [status text], e.g. ["Objednávka bola odoslaná"]
         needed += [("status", bool(facts) and all(f.lower() in lower for f in facts))]
