@@ -58,6 +58,9 @@ TEMPLATES: dict[str, str] = {
 }
 
 HEALTH_NOTE = "health question, escalated"
+COLLEAGUE_NOTE = "customer was told a colleague will follow up"
+# A generated body that mentions a colleague ("kolega", "kolegovi") is a promise: the agent must get it.
+_COLLEAGUE_RE = re.compile(r"\bkoleg")
 
 # Asking to cancel AND to change something ("ZRUŠIŤ! Zle som vyplnil adresu", id 96): never cancel.
 _CHANGE_RE = re.compile(r"\bzmen\w*|\buprav\w*|\badres\w*")
@@ -133,6 +136,8 @@ def _reply(
     if flags.health and add_health_note:
         parts.append(TEMPLATES["health_note"])
     parts.append(TEMPLATES["signature"])
+    if reply_source == "generated" and _COLLEAGUE_RE.search(normalize(" ".join(body))):
+        agent_note = f"{agent_note}; {COLLEAGUE_NOTE}" if agent_note else COLLEAGUE_NOTE
     return BotResult(
         kind="customer_reply",
         text="\n\n".join(parts),

@@ -110,6 +110,22 @@ def test_respond_uses_generated_body(monkeypatch, fake_llm, llm_on, email, subje
     assert result.text == "\n\n".join([TEMPLATES["greeting"], GOOD_COMPLAINT, TEMPLATES["signature"]])
 
 
+def test_generated_colleague_promise_reaches_the_agent(monkeypatch, fake_llm, llm_on, email, subject):
+    with_colleague = GOOD_COMPLAINT + " S chýbajúcim balením ti pomôže kolega."
+    fake_llm(with_colleague)
+    force_category(monkeypatch, Category.COMPLAINT)
+    result = respond(subject(13), email(13))
+    assert (result.kind, result.reply_source) == ("customer_reply", "generated")
+    assert with_colleague in result.text
+    assert result.agent_note == responder.COLLEAGUE_NOTE
+
+
+def test_generated_body_without_colleague_has_no_agent_note(monkeypatch, fake_llm, llm_on, email, subject):
+    fake_llm(GOOD_COMPLAINT)
+    force_category(monkeypatch, Category.COMPLAINT)
+    assert respond(subject(13), email(13)).agent_note is None
+
+
 def test_respond_template_after_two_bad_bodies(monkeypatch, fake_llm, llm_on, email, subject):
     fake_llm(BAD, BAD)
     force_category(monkeypatch, Category.COMPLAINT)
