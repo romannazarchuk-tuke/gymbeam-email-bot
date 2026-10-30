@@ -30,7 +30,8 @@ _DOSING_PATTERNS: dict[str, re.Pattern[str]] = {
     word: re.compile(pattern)
     for word, pattern in [
         ("g", r"\bg\b"), ("mg", r"\bmg\b"), ("ml", r"\bml\b"),  # units: whole words only
-        ("odmerk", r"\bodmerk"), ("kapsul", r"\bkapsul"), ("tablet", r"\btablet"),
+        ("odmerk", r"\bodmer(?:k|iek)"),  # "odmerka", "odmerky" and genitive plural "odmeriek"
+        ("kapsul", r"\bkapsul"), ("tablet", r"\btablet"),
         ("denne", r"\bdenne"),
         ("krat", r"krat\b"),  # word end: "dvakrat", "trikrat"; not "kratky"
         ("lyzic", r"\blyzic"),

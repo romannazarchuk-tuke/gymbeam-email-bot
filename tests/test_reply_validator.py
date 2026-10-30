@@ -251,6 +251,7 @@ def test_health_dosing_stem_without_diacritics():
     [
         ("Ani počet g na kilogram ti nepovieme.", "g"),
         ("Ani to, koľko odmerky dať, ti nepovieme.", "odmerk"),
+        ("Ani počet odmeriek ti nepovieme.", "odmerk"),  # genitive plural: no "odmerk" inside
         ("Ani to, koľko piť denne, ti nepovieme.", "denne"),
         ("Či piť dvakrát alebo trikrát, ti nepovieme.", "krat"),
         ("Ani počet lyžičiek ti nepovieme.", "lyzic"),
