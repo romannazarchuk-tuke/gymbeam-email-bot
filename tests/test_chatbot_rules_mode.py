@@ -1,0 +1,172 @@
+"""The chatbot end to end in rules-only mode: no LLM, orders API mocked, real dataset emails."""
+
+import re
+
+import pytest
+
+import src.responder as responder
+from src.classifier import Classified
+from src.faq import load_faq
+from src.orders_api import CancelResult
+from src.responder import RETURN_ADDRESS, TEMPLATES, respond
+from src.taxonomy import Category
+
+
+@pytest.fixture
+def cancel_calls(monkeypatch):
+    """Mock cancel_order. Set calls.result to change the API answer."""
+
+    class Calls(list):
+        result = CancelResult(outcome="cancelled", refund_amount=45.99, message="ok")
+
+    calls = Calls()
+
+    def fake_cancel(order_number: str) -> CancelResult:
+        calls.append(order_number)
+        return calls.result
+
+    monkeypatch.setattr(responder, "cancel_order", fake_cancel)
+    return calls
+
+
+@pytest.fixture
+def bot(email, subject, cancel_calls):
+    """bot(id) -> BotResult for a dataset email, rules-only."""
+    return lambda email_id: respond(subject(email_id), email(email_id), use_llm=False)
+
+
+@pytest.mark.parametrize("email_id", [45, 197])  # 197 is also a repeat complaint: legal wins first
+def test_legal_escalates_without_reply(bot, cancel_calls, email_id):
+    result = bot(email_id)
+    assert result.kind == "agent_message"
+    assert result.reason.startswith("ESCALATION (legal)")
+    assert cancel_calls == []
+
+
+def test_cancel_one_number(bot, cancel_calls):
+    result = bot(12)
+    assert cancel_calls == ["45726"]
+    assert result.kind == "customer_reply"
+    assert "45726 bola úspešne zrušená" in result.text
+    # the mock returns 45.99 for any number: not a real figure, never shown
+    assert "45,99" not in result.text and "45.99" not in result.text
+
+
+def test_cancel_two_numbers_escalates(bot, cancel_calls):
+    result = bot(4)
+    assert result.kind == "agent_message"
+    assert cancel_calls == []
+
+
+@pytest.mark.parametrize("email_id", [96, 199])
+def test_cancel_or_change_is_never_cancelled(bot, cancel_calls, email_id):
+    result = bot(email_id)
+    assert result.kind == "agent_message"
+    assert cancel_calls == []
+
+
+@pytest.mark.parametrize("email_id", [96, 199])
+def test_cancel_or_change_guard(monkeypatch, email, subject, cancel_calls, email_id):
+    # Rules classify 199 as "unsure"; force order_cancellation to test the guard itself.
+    monkeypatch.setattr(
+        responder, "classify",
+        lambda *args: Classified(Category.ORDER_CANCELLATION, "rules", "forced"),
+    )
+    result = respond(subject(email_id), email(email_id), use_llm=False)
+    assert result.reason == "cancel or change? needs a human"
+    assert cancel_calls == []
+
+
+def test_cancel_not_cancellable(email, subject, cancel_calls):
+    cancel_calls.result = CancelResult(outcome="not_cancellable", current_status="sent", message="x")
+    result = respond(subject(12), email(12), use_llm=False)
+    assert result.kind == "customer_reply"
+    assert "Objednávka bola odoslaná" in result.text
+    assert RETURN_ADDRESS in result.text and "„Vratka“" in result.text and "45726" in result.text
+
+
+@pytest.mark.parametrize("status", [None, "unknown_status", "processing"])
+def test_cancel_not_cancellable_unexpected_status(email, subject, cancel_calls, status):
+    cancel_calls.result = CancelResult(outcome="not_cancellable", current_status=status, message="x")
+    assert respond(subject(12), email(12), use_llm=False).kind == "agent_message"
+
+
+def test_cancel_not_found(email, subject, cancel_calls):
+    cancel_calls.result = CancelResult(outcome="not_found", message="x")
+    result = respond(subject(12), email(12), use_llm=False)
+    assert result.kind == "customer_reply"
+    assert "Skontroluj" in result.text
+
+
+def test_cancel_api_error_escalates(email, subject, cancel_calls):
+    cancel_calls.result = CancelResult(outcome="error", message="orders_api_timeout")
+    result = respond(subject(12), email(12), use_llm=False)
+    assert result.kind == "agent_message"
+    assert "orders_api_timeout" in result.reason
+
+
+def test_return_instructions(bot):
+    result = bot(7)
+    assert result.kind == "customer_reply"
+    assert result.text.count(RETURN_ADDRESS) == 1
+    assert "„Vratka“" in result.text and "71863" in result.text
+
+
+@pytest.mark.parametrize("email_id", [125, 141, 230])
+def test_health_question_reply_and_note(bot, email_id):
+    result = bot(email_id)
+    assert result.kind == "customer_reply"
+    assert result.agent_note == "health question, escalated"
+    assert "výživový poradca" in result.text and "lekár" in result.text
+    # no amounts, grams or scoops
+    assert not re.search(r"\d", result.text)
+    assert not re.search(r"\bg\b|gram|odmer", result.text.lower())
+
+
+def test_angry_reply_starts_with_calming_phrase(bot):
+    result = bot(54)  # angry complaint
+    assert result.kind == "customer_reply"
+    assert result.text.startswith(f"{TEMPLATES['greeting']}\n\n{TEMPLATES['calming']}")
+
+
+def test_angry_status_question_goes_to_agent(bot):
+    result = bot(1)  # angry, but order status has no API: no reply, the agent sees the flag
+    assert result.kind == "agent_message"
+    assert "angry" in result.reason
+
+
+def test_repeat_complaint_escalates(bot):
+    result = bot(238)
+    assert result.kind == "agent_message"
+    assert result.reason == "repeat complaint"
+
+
+def test_complaint_never_gets_faq(email, subject, cancel_calls):
+    # "peniaze" is a refund_time keyword: it must not be appended to a complaint
+    result = respond(subject(89), email(89), use_llm=False)
+    assert result.category == "complaint"
+    assert "14 dní" not in result.text
+
+
+def test_spam(bot):
+    assert bot(23).reason.startswith("spam - no action")
+
+
+def test_spam_not_classified_by_rules(bot):
+    assert bot(51).kind == "agent_message"
+
+
+def test_partnership_forwarded(bot):
+    assert bot(118).reason == "partnership request - forward to a human"
+
+
+def test_order_status_goes_to_agent(bot):
+    result = bot(28)
+    assert result.kind == "agent_message"
+    assert "74158" in result.text
+
+
+def test_general_faq_answer_verbatim(bot):
+    result = bot(70)
+    assert result.kind == "customer_reply"
+    assert load_faq()["payment_methods"].answer_sk in result.text

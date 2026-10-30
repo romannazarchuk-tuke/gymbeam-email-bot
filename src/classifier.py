@@ -45,9 +45,10 @@ _RULES: dict[Category, re.Pattern[str]] = {
     Category.PRODUCT_QUESTION: re.compile(
         r"\bobsahuje\b|\bzlozeni\w*|\bprichut\w*|\bdavkov\w*|\balergi\w*|\blaktoz\w*"
         r"|\bbezgluten\w*|\bceliaki\w*|\bdiabeti\w*|\bvegan\w*|\bodporuc\w*"
+        r"|\buzivat\b|\bkolko\b[^.?!]{0,40}\bdenne\b"
     ),
     Category.GENERAL_FAQ: re.compile(
-        r"\bdoprav\w*|\bpostovne\b|\bplatb\w*|\bpredajn\w*|\botvaracie\b|\bfaktur\w*"
+        r"\bdoprav\w*|\bpostovne\b|\bplatb\w*|\bplatobn\w*|\bpredajn\w*|\botvaracie\b|\bfaktur\w*"
         r"|\bzlav\w*|\bkupon\w*|\bnewsletter\w*|\bucet\b|\bregistr\w*"
     ),
 }
@@ -105,10 +106,10 @@ def classify_rules(subject: str, text: str) -> Category | None:
     return _match_rules(subject, text)[0]
 
 
-def classify(subject: str, text: str) -> Classified:
-    """LLM if configured and it succeeds, otherwise the keyword rules."""
+def classify(subject: str, text: str, use_llm: bool = True) -> Classified:
+    """LLM if configured (and not switched off) and it succeeds, otherwise the keyword rules."""
     llm_error = None
-    if settings.llm_enabled:
+    if use_llm and settings.llm_enabled:
         result = classify_llm(subject, text)
         if isinstance(result.data, Classification):
             data = result.data
