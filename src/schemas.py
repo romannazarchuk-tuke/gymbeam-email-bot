@@ -17,7 +17,12 @@ ANGRY_DEFINITION = (
     "true if the customer is clearly angry, upset or insulting (e.g. insults, threats to leave, strong "
     "frustration); mild disappointment or a polite complaint is NOT angry."
 )
-_KINDS_BY_CATEGORY = {Category.NON_CUSTOMER: NON_CUSTOMER_KINDS, Category.COMPLAINT: COMPLAINT_KINDS}
+# Same pattern as angry: OR-ed with the regex flag, so it only adds the doctor/advisor referral.
+HEALTH_DEFINITION = (
+    "true if the customer asks about health, supplement dosing or how much to take, medication, pregnancy, "
+    "illness or food allergies; allergies to clothing or materials are NOT health."
+)
+_KINDS_BY_CATEGORY ={Category.NON_CUSTOMER: NON_CUSTOMER_KINDS, Category.COMPLAINT: COMPLAINT_KINDS}
 
 
 class Classification(BaseModel):
@@ -26,6 +31,7 @@ class Classification(BaseModel):
     language: Literal["sk", "cs", "en", "de", "other"]
     reason: str = Field(max_length=250, description="Why this category, in English, max 20 words.")
     angry: bool = Field(default=False, description=ANGRY_DEFINITION)
+    health: bool = Field(default=False, description=HEALTH_DEFINITION)
 
     @model_validator(mode="after")
     def kind_fits_category(self) -> "Classification":

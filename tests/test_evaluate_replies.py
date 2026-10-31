@@ -66,10 +66,12 @@ class FakeRespond:
         self.body = body
         self.subjects: list[str] = []
         self.angry: list[bool] = []
+        self.health: list[bool] = []
 
-    def __call__(self, subject, text, category=None, kind=None, angry=False):
+    def __call__(self, subject, text, category=None, kind=None, angry=False, health=False):
         self.subjects.append(subject)
         self.angry.append(angry)
+        self.health.append(health)
         gen = Generation(action="return", facts=[], template=RETURN_BODY, generated=self.body, attempts=1)
         return BotResult(kind="customer_reply", text=f"Ahoj,\n\n{self.body}\n\nTím zákazníckej podpory", body=self.body,
                          category=category.value, reason="return instructions",
@@ -121,6 +123,32 @@ def test_ids_pass_the_csv_angry_flag(monkeypatch, emails):
     monkeypatch.setattr(ev, "respond", fake)
     ev.regenerate(table(row(33), row(12, category="order_cancellation")), emails, [33, 12], MODEL)
     assert fake.angry == [True, False]
+
+
+def test_ids_pass_the_csv_health_flag(monkeypatch, emails):
+    emails["health_flag"] = [True, False, False]  # id 12 health (e.g. only by the LLM)
+    fake = FakeRespond("Nové telo.")
+    monkeypatch.setattr(ev, "respond", fake)
+    ev.regenerate(table(row(33), row(12, category="order_cancellation")), emails, [33, 12], MODEL)
+    assert fake.health == [False, True]
+
+
+def test_ids_add_a_row_for_an_email_that_is_now_a_customer_reply(monkeypatch, emails):
+    # id 68 was an agent message before (no row); now it is a customer reply -> a new row, sorted by id.
+    monkeypatch.setattr(ev, "respond", FakeRespond("Nové telo."))
+    evaluated = table(row(12, category="order_cancellation"), row(33, reviewer_ok="yes"), row(70))
+    updated = ev.regenerate(evaluated, emails, [68], MODEL)
+    assert list(updated["id"]) == [12, 33, 68, 70]  # inserted at its id position
+    new = updated.set_index("id").loc[68]
+    assert (new.generated_text, new.reviewer_ok, new.reviewer_note) == ("Nové telo.", "", "")
+    assert updated.set_index("id").loc[33, "reviewer_ok"] == "yes"
+
+
+def test_ids_without_a_row_that_stay_agent_messages_add_nothing(monkeypatch, emails):
+    agent = BotResult(kind="agent_message", text="x", category="order_cancellation", reason="x")
+    monkeypatch.setattr(ev, "respond", lambda *a, **k: agent)
+    evaluated = table(row(33), row(12, category="order_cancellation"))
+    assert ev.regenerate(evaluated, emails, [68], MODEL).equals(evaluated)
 
 
 def test_main_ids_updates_the_csv_in_place(monkeypatch, tmp_path, emails):

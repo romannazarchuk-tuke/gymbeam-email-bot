@@ -47,6 +47,11 @@ def _angry(email) -> bool:
     return str(getattr(email, "angry_flag", "")) == "True"
 
 
+def _health(email) -> bool:
+    """health_flag from the CSV (regex OR LLM), for the same reason as _angry()."""
+    return str(getattr(email, "health_flag", "")) == "True"
+
+
 def _llm_unavailable(result) -> bool:
     texts = [*result.validator_reasons, result.reason]
     return any("llm_unavailable" in text for text in texts)
@@ -143,31 +148,40 @@ def check_model(evaluated: pd.DataFrame, model: str) -> None:
 
 
 def regenerate(evaluated: pd.DataFrame, emails: pd.DataFrame, ids: list[int], model: str) -> pd.DataFrame:
-    """A copy of `evaluated` with the rows of `ids` regenerated; reviewer columns are kept."""
+    """A copy of `evaluated` with the rows of `ids` regenerated; reviewer columns are kept.
+    An id without a row (it was an agent message before) gets a new row if it is now a customer reply."""
     check_model(evaluated, model)
-    missing = sorted(set(ids) - set(evaluated["id"]))
-    if missing:
-        sys.exit(f"ids not in {OUTPUT_PATH}: {', '.join(map(str, missing))}")
+    by_id = {email.id: email for email in emails.itertuples()}
+    unknown = sorted(set(ids) - set(by_id))
+    if unknown:
+        sys.exit(f"ids not in {INPUT_PATH}: {', '.join(map(str, unknown))}")
 
     rows = evaluated.to_dict("records")
-    position = {row["id"]: i for i, row in enumerate(rows)}
-    by_id = {email.id: email for email in emails.itertuples()}
     for n, email_id in enumerate(ids):
         email = by_id[email_id]
+        if email.category not in CATEGORIES:
+            print(f"id={email_id}: category {email.category!r}, escalated anyway, skipped")
+            continue
         category = Category(email.category)
         result = respond(
-            email.subject, email.email_text, category=category, kind=email.kind or None, angry=_angry(email)
+            email.subject, email.email_text, category=category, kind=email.kind or None,
+            angry=_angry(email), health=_health(email),
         )
-        old = rows[position[email_id]]
+        position = next((i for i, row in enumerate(rows) if row["id"] == email_id), None)
+        old = rows[position] if position is not None else None
         if _llm_unavailable(result):
             print(f"id={email_id}: LLM unavailable, row unchanged")
         elif result.kind != "customer_reply":
-            print(f"id={email_id}: now an agent message ({result.reason}), row unchanged")
+            print(f"id={email_id}: agent message ({result.reason}), {'row unchanged' if old else 'no row'}")
         else:
             new = eval_row(email, email.category, email.kind, result, model)
-            new.update({column: old[column] for column in REVIEWER_COLUMNS})
-            rows[position[email_id]] = new
-            print(f"id={email_id} {email.category} -> {result.reply_source}")
+            if old:
+                new.update({column: old[column] for column in REVIEWER_COLUMNS})
+                rows[position] = new
+            else:  # before the first row with a larger id: an id-sorted table stays sorted
+                at = next((i for i, row in enumerate(rows) if row["id"] > email_id), len(rows))
+                rows.insert(at, new)
+            print(f"id={email_id} {email.category} -> {result.reply_source}{'' if old else ' (new row)'}")
         if _used_llm(result, category) and n < len(ids) - 1:
             time.sleep(settings.LLM_REQUEST_DELAY_SECONDS)
     return pd.DataFrame(rows, columns=COLUMNS)
@@ -196,7 +210,7 @@ def run_full(emails: pd.DataFrame, limit: int | None, overwrite: bool = False) -
         category = Category(email.category)
         result = respond(
             email.subject, email.email_text, category=category, kind=email.kind or None,
-            angry=_angry(email),
+            angry=_angry(email), health=_health(email),
         )
 
         if _llm_unavailable(result):

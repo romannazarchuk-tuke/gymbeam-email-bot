@@ -7,7 +7,7 @@ import chatbot
 import src.responder as responder
 from src.classifier import Classified
 from src.config import Settings
-from src.guardrails import Flags
+from src.guardrails import Flags, health_flag
 from src.responder import RETURN_ADDRESS, TEMPLATES, respond
 from src.schemas import Classification
 from src.taxonomy import Category
@@ -248,7 +248,7 @@ def test_classifier_prompt_has_angry_and_gibberish_rules():
     from src.classifier import PROMPT_VERSION, SYSTEM_PROMPT
     from src.schemas import ANGRY_DEFINITION
 
-    assert PROMPT_VERSION == "classify-v3"
+    assert PROMPT_VERSION == "classify-v4"
     assert f"angry: {ANGRY_DEFINITION}" in SYSTEM_PROMPT
     assert "mild disappointment or a polite complaint is NOT angry" in ANGRY_DEFINITION
     assert "Gibberish, a single emoji or an empty email is always other" in SYSTEM_PROMPT
@@ -256,3 +256,48 @@ def test_classifier_prompt_has_angry_and_gibberish_rules():
 
 def test_classification_angry_defaults_to_false():
     assert Classification(category=Category.ORDER_STATUS, language="sk", reason="x").angry is False
+
+
+# --- health flag from the LLM (same pattern as angry) ----------------------------
+
+CREATINE = "Koľko kreatínu mám brať pri tréningu 4x týždenne?"  # dosing, but no health regex word
+
+
+def test_creatine_dosing_is_missed_by_the_regex():
+    assert health_flag(CREATINE) is False
+
+
+def test_llm_health_gives_the_health_template_and_agent_note(monkeypatch):
+    monkeypatch.setattr(
+        responder, "classify",
+        lambda *args: Classified(Category.PRODUCT_QUESTION, "llm", "forced", health=True),
+    )
+    result = respond("", CREATINE)
+    assert (result.kind, result.reply_source, result.needs_human) == ("customer_reply", "template", True)
+    assert result.text == "\n\n".join(
+        [TEMPLATES["greeting"], TEMPLATES["health_reply"], TEMPLATES["signature"]]
+    )
+    assert result.agent_note == responder.HEALTH_NOTE
+
+
+def test_rules_only_keeps_the_regex_health_flag():
+    result = respond("", CREATINE, use_llm=False)  # no keyword matches: unclassified, as before
+    assert (result.kind, result.category) == ("agent_message", None)
+    assert TEMPLATES["health_reply"] not in result.text and "health" not in result.reason
+
+
+def test_health_override_for_csv_labels():
+    result = respond("", CREATINE, category=Category.PRODUCT_QUESTION, health=True)
+    assert result.agent_note == responder.HEALTH_NOTE
+
+
+def test_classifier_prompt_has_the_health_rule():
+    from src.classifier import SYSTEM_PROMPT
+    from src.schemas import HEALTH_DEFINITION
+
+    assert f"health: {HEALTH_DEFINITION}" in SYSTEM_PROMPT
+    assert "allergies to clothing or materials are NOT health" in HEALTH_DEFINITION
+
+
+def test_classification_health_defaults_to_false():
+    assert Classification(category=Category.ORDER_STATUS, language="sk", reason="x").health is False

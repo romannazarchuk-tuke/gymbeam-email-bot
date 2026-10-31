@@ -39,7 +39,7 @@ def label_email(row) -> dict:
         "order_numbers": ";".join(flags.order_numbers),
         "legal_flag": flags.legal,
         "angry_flag": flags.angry or result.angry,  # regex OR LLM, as in respond()
-        "health_flag": flags.health,
+        "health_flag": flags.health or result.health,  # regex OR LLM, as in respond()
         "classified_by": result.source,
         "_llm_error": result.llm_error,  # not written to the CSV
     }

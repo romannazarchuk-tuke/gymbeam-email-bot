@@ -69,3 +69,14 @@ def test_angry_flag_is_regex_or_llm(monkeypatch, llm_angry, expected):
     )
     row = pd.Series({"id": 1, "subject": "", "email_text": calm})
     assert categorize.label_email(row)["angry_flag"] is expected
+
+
+@pytest.mark.parametrize("llm_health, expected", [(True, True), (False, False)])
+def test_health_flag_is_regex_or_llm(monkeypatch, llm_health, expected):
+    text = "Koľko kreatínu mám brať pri tréningu 4x týždenne?"  # the regex finds no health words
+    monkeypatch.setattr(
+        categorize, "classify",
+        lambda *args: classifier.Classified(classifier.Category.PRODUCT_QUESTION, "llm", "x", health=llm_health),
+    )
+    row = pd.Series({"id": 1, "subject": "", "email_text": text})
+    assert categorize.label_email(row)["health_flag"] is expected
