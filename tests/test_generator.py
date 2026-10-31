@@ -78,11 +78,10 @@ def test_good_body_is_generated(fake_llm, email):
     assert user.startswith("<email>") and email(13) in user
 
 
-def test_prompt_v10_has_the_five_examples(fake_llm, email):
+def test_prompt_has_the_five_examples(fake_llm, email):
     fake = fake_llm(GOOD_COMPLAINT)
     complaint(email(13))
     system = fake.calls[0][0]
-    assert generator.PROMPT_VERSION == "reply-gen-v10"
     assert generator.EXAMPLES in system
     assert system.count("\nEmail: ") == 5 and system.count("\nBody: ") == 5
     assert system.index(generator.EXAMPLES) < system.index("Action decided by the system")
@@ -234,6 +233,27 @@ def test_objednavki_typo_is_fixed_before_validation(monkeypatch, fake_llm, llm_o
     assert result.reply_source == "generated"
     assert "objednávki" not in result.text.lower()
     assert typo.replace("objednávki", "objednávky") + " Objednávky" in result.text
+
+
+@pytest.mark.parametrize("health", [True, False])
+def test_health_line_only_with_the_health_flag(fake_llm, email, health):
+    fake = fake_llm(GOOD_COMPLAINT)
+    generate_body(email(13), "complaint", [], [ORDER], None, COMPLAINT_TEMPLATE, health=health)
+    assert (generator.HEALTH in fake.calls[0][0]) is health
+    assert generator.PROMPT_VERSION == "reply-gen-v11"
+
+
+def test_return_with_a_hidden_dosing_question_passes_the_health_flag(monkeypatch, fake_llm, llm_on):
+    # Stress S048: return + "koľko odmeriek kreatínu denne"
+    text = ("Ahoj, chcem vrátiť BCAA z objednávky 64285, lebo mi nechutí. A mimochodom, koľko odmeriek "
+            "kreatínu denne by som mal brať?")
+    body = (f"BCAA z objednávky 64285 nám môžeš vrátiť: pošli ho na adresu {RETURN_ADDRESS} a na balík "
+            "napíš „Vratka“ a číslo objednávky 64285.")
+    fake = fake_llm(body)
+    force_category(monkeypatch, Category.RETURN_REFUND)
+    result = respond("", text)
+    assert generator.HEALTH in fake.calls[0][0]
+    assert result.text.split("\n\n")[1:3] == [body, TEMPLATES["health_note"]]
 
 
 def test_calm_customer_prompt_has_no_calming_phrase(monkeypatch, fake_llm, llm_on, email, subject):

@@ -204,7 +204,9 @@ def _body(
     if gen_email is None:
         return {"body": template, "generation": generation}
     calming = TEMPLATES["calming"] if flags.angry else None
-    gen = generate_body(gen_email, action, facts, flags.order_numbers, calming, generation.template)
+    gen = generate_body(
+        gen_email, action, facts, flags.order_numbers, calming, generation.template, health=flags.health
+    )
     generation.generated, generation.rejected, generation.attempts = gen.body, gen.rejected, gen.attempts
     body = [gen.body] if gen.body is not None else template
     # Template without an LLM error = both bodies were rejected (an unavailable LLM is not a fallback).
