@@ -53,6 +53,8 @@ _PROMISE_PATTERNS: dict[str, re.Pattern[str]] = {
     stem: re.compile(re.escape(stem) if stem == "€" else r"\b" + stem.replace(" ", r"\s+"))
     for stem in _PROMISE_STEMS
 }
+# Meaning of a non-cancellable status (src/orders_api.STATUS_SK), matched on normalized text.
+_STATUS_STEMS = ["odoslan", "dorucen", "prevzat"]
 # "€" and "eur" are one group: the refund amount from the API comes as the facts ["45,99", "€"].
 _CURRENCY = ("€", "eur")
 
@@ -86,8 +88,10 @@ def _required(body: str, action: str, facts: list[str], order_numbers: list[str]
         if "€" in facts:
             needed.append(("€", "€" in body))
     elif action == "not_cancellable":
-        # facts = [status text], e.g. ["Objednávka bola odoslaná"]
-        needed += [("status", bool(facts) and all(f.lower() in lower for f in facts))]
+        # facts = [status text], e.g. ["Objednávka bola odoslaná"]: the body must carry its meaning
+        # ("už bola odoslaná"), not the whole sentence. No known stem in the facts -> missing.
+        stems = [s for s in _STATUS_STEMS if s in normalize(" ".join(facts))]
+        needed += [("status", bool(stems) and all(s in normalize(body) for s in stems))]
         needed += [("address", RETURN_ADDRESS in body), ("Vratka", "Vratka" in body)]
     elif action == "health":
         needed += [("výživov", "výživov" in lower), ("lekár", "lekár" in lower)]

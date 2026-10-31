@@ -24,6 +24,8 @@ from src.reply_validator import RETURN_ADDRESS
 from src.taxonomy import Category
 
 NO_ORDER_NUMBER = "číslo tvojej objednávky"
+# Non-cancellable status -> "už bola ..." in the not_cancellable template.
+DONE_STATE_SK = {"delivered": "doručená", "received": "prevzatá"}
 
 TEMPLATES: dict[str, str] = {
     "greeting": "Ahoj,",
@@ -35,10 +37,15 @@ TEMPLATES: dict[str, str] = {
     ),
     "cancelled": "Tvoja objednávka {order} bola zrušená. Vrátime ti {amount} €.",
     "cancelled_no_amount": "Tvoja objednávka {order} bola zrušená.",
-    "not_cancellable": (
-        "Objednávku {order} už nie je možné zrušiť. Aktuálny stav: {status}.\n"
-        "Tovar nám môžeš po doručení vrátiť: pošli ho na adresu " + RETURN_ADDRESS
+    # "sent": the goods are still on the way, so "Keď ti príde"; delivered/received: already there.
+    "not_cancellable_sent": (
+        "Objednávku {order} už nie je možné zrušiť, pretože už bola odoslaná. Keď ti príde, môžeš ju "
+        "vrátiť: pošli tovar na adresu " + RETURN_ADDRESS
         + " a na balík napíš „Vratka“ a číslo objednávky {order}."
+    ),
+    "not_cancellable": (
+        "Objednávku {order} už nie je možné zrušiť, pretože už bola {state}. Tovar nám môžeš vrátiť: "
+        "pošli ho na adresu " + RETURN_ADDRESS + " a na balík napíš „Vratka“ a číslo objednávky {order}."
     ),
     "not_found": (
         "Objednávku {order} sme nenašli. Skontroluj, prosím, číslo objednávky a napíš mi ho ešte raz."
@@ -259,7 +266,12 @@ def _cancellation(category: Category, flags: Flags, normalized: str, gen_email: 
         info = STATUS_SK.get(result.current_status or "")
         if info is None or info.cancellable:
             return _agent(f"not cancellable, unexpected status {result.current_status!r}", category, flags)
-        body = [TEMPLATES["not_cancellable"].format(order=order, status=info.text_sk)]
+        if result.current_status == "sent":
+            body = [TEMPLATES["not_cancellable_sent"].format(order=order)]
+        elif result.current_status in DONE_STATE_SK:
+            body = [TEMPLATES["not_cancellable"].format(order=order, state=DONE_STATE_SK[result.current_status])]
+        else:
+            return _agent(f"not cancellable, no template for {result.current_status!r}", category, flags)
         reply = _body(body, "not_cancellable", [info.text_sk], flags, gen_email)
         reason = f"not cancellable: {result.current_status}"
         return _reply(category=category, reason=reason, flags=flags, **reply)

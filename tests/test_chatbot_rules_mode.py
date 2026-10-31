@@ -128,11 +128,17 @@ def test_cancel_or_change_guard(monkeypatch, email, subject, cancel_calls, email
     assert cancel_calls == []
 
 
-def test_cancel_not_cancellable(email, subject, cancel_calls):
-    cancel_calls.result = CancelResult(outcome="not_cancellable", current_status="sent", message="x")
+@pytest.mark.parametrize(
+    "status, state, on_the_way",
+    [("sent", "už bola odoslaná", True), ("delivered", "už bola doručená", False),
+     ("received", "už bola prevzatá", False)],
+)
+def test_cancel_not_cancellable(email, subject, cancel_calls, status, state, on_the_way):
+    cancel_calls.result = CancelResult(outcome="not_cancellable", current_status=status, message="x")
     result = respond(subject(12), email(12), use_llm=False)
     assert result.kind == "customer_reply"
-    assert "Objednávka bola odoslaná" in result.text
+    assert state in result.text
+    assert ("Keď ti príde" in result.text) is on_the_way  # "when it arrives" only while on the way
     assert RETURN_ADDRESS in result.text and "„Vratka“" in result.text and "45726" in result.text
 
 

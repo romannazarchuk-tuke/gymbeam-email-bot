@@ -1,7 +1,8 @@
 import pytest
 
 from src.reply_validator import RETURN_ADDRESS, validate_body
-from src.responder import TEMPLATES
+from src.orders_api import STATUS_SK
+from src.responder import DONE_STATE_SK, TEMPLATES
 
 ORDER = "45892"
 STATUS = "Objednávka bola odoslaná"
@@ -147,6 +148,32 @@ def test_cancelled_missing_order_number():
 def test_not_cancellable_missing_status():
     body = GOOD["not_cancellable"][0].replace(STATUS, "je na ceste")
     assert check("not_cancellable", body) == ["missing:status"]
+
+
+def test_not_cancellable_status_meaning_is_enough():
+    body = (
+        f"Objednávku {ORDER} už zrušiť nevieme, lebo už bola odoslaná. Keď príde, pošli ju na adresu "
+        f"{RETURN_ADDRESS} a na balík napíš „Vratka“."
+    )
+    assert check("not_cancellable", body) == []
+
+
+def test_not_cancellable_wrong_status_meaning():
+    body = GOOD["not_cancellable"][0].replace(STATUS, "Objednávka bola doručená")
+    assert check("not_cancellable", body) == ["missing:status"]
+
+
+def test_not_cancellable_unknown_status_fact_is_missing():
+    assert check("not_cancellable", facts=["Objednávka je v preprave"]) == ["missing:status"]
+
+
+@pytest.mark.parametrize("status", ["sent", "delivered", "received"])
+def test_not_cancellable_templates_pass(status):
+    if status == "sent":
+        body = TEMPLATES["not_cancellable_sent"].format(order=ORDER)
+    else:
+        body = TEMPLATES["not_cancellable"].format(order=ORDER, state=DONE_STATE_SK[status])
+    assert validate_body(body, "not_cancellable", [STATUS_SK[status].text_sk], [ORDER], EMAIL) == []
 
 
 def test_not_cancellable_missing_address_and_vratka():
