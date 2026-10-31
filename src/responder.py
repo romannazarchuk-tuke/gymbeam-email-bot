@@ -107,6 +107,7 @@ class Generation(BaseModel):
     facts: list[str]
     template: str
     generated: str | None = None  # the body that passed the validator
+    rejected: str | None = None  # the last body the validator rejected
     attempts: int = 0  # 0 = generation off
 
 
@@ -192,7 +193,7 @@ def _body(
     if gen_email is None:
         return {"body": template, "generation": generation}
     gen = generate_body(gen_email, action, facts, flags.order_numbers, flags.angry, generation.template)
-    generation.generated, generation.attempts = gen.body, gen.attempts
+    generation.generated, generation.rejected, generation.attempts = gen.body, gen.rejected, gen.attempts
     body = [gen.body] if gen.body is not None else template
     return {"body": body, "reply_source": gen.used, "validator_reasons": gen.reasons, "generation": generation}
 

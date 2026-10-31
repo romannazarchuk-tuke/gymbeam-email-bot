@@ -57,6 +57,7 @@ class GenResult(BaseModel):
     used: Literal["generated", "template"]
     reasons: list[str]
     attempts: int
+    rejected: str | None = None  # the last body the validator rejected
 
 
 def generate_body(
@@ -76,14 +77,19 @@ def generate_body(
         facts="\n".join(f"- {fact}" for fact in facts) or "-",
     )
     reasons: list[str] = []
+    last_rejected: str | None = None
     for attempt in range(1, MAX_GENERATIONS + 1):
         prompt = system + (RETRY_FEEDBACK.format(reasons=", ".join(reasons)) if reasons else "")
         result = chat_json(prompt, wrap_untrusted(email_text), GeneratedBody)
         if result.data is None:
-            return GenResult(used="template", reasons=[*reasons, f"llm_error: {result.error}"], attempts=attempt)
+            return GenResult(
+                used="template", reasons=[*reasons, f"llm_error: {result.error}"], attempts=attempt,
+                rejected=last_rejected,
+            )
         body = result.data.body_sk.strip()  # type: ignore[attr-defined]
         rejected = validate_body(body, action, facts, order_numbers, email_text)
         if not rejected:
-            return GenResult(body=body, used="generated", reasons=reasons, attempts=attempt)
+            return GenResult(body=body, used="generated", reasons=reasons, attempts=attempt, rejected=last_rejected)
         reasons += rejected
-    return GenResult(used="template", reasons=reasons, attempts=MAX_GENERATIONS)
+        last_rejected = body
+    return GenResult(used="template", reasons=reasons, attempts=MAX_GENERATIONS, rejected=last_rejected)

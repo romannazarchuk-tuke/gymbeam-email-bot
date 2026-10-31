@@ -1,7 +1,7 @@
 """Generate a reply for every customer-reply email in emails_categorized.csv and write data/reply_eval.csv.
 
 Category and kind come from the CSV (no reclassification, to save quota). Each row has the template
-body next to the generated body (bodies only), the full reply as the customer gets it (final_text),
+body next to the generated body and the last rejected body (bodies only), the full reply as the customer gets it (final_text),
 the agent note, plus empty reviewer_ok / reviewer_note columns for the manual review.
 Cancellation emails call the live mock orders API (it is stateless, so this is harmless).
 """
@@ -26,7 +26,7 @@ MAX_LLM_UNAVAILABLE_IN_A_ROW = 3  # e.g. the daily free-tier quota is used up
 FIXED_TEMPLATE = "-"  # action of a reply with no generation step (ask for order number, missing item, ...)
 COLUMNS = [
     "id", "category", "kind", "action", "reply_source", "attempts", "validator_reasons", "facts",
-    "template_text", "generated_text", "final_text", "agent_note", "reviewer_ok", "reviewer_note",
+    "template_text", "generated_text", "rejected_text", "final_text", "agent_note", "reviewer_ok", "reviewer_note",
 ]
 CATEGORIES = {category.value for category in Category}
 
@@ -54,6 +54,7 @@ def eval_row(email, category: str, kind: str, result) -> dict:
         "facts": "; ".join(gen.facts) if gen else "",
         "template_text": gen.template if gen else result.body,
         "generated_text": (gen.generated or "") if gen else "",
+        "rejected_text": (gen.rejected or "") if gen else "",
         "final_text": result.text,
         "agent_note": result.agent_note or "",
         "reviewer_ok": "",
