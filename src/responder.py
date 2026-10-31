@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, create_model
 
 from src.classifier import classify
 from src.config import settings
-from src.extract import normalize
+from src.extract import cancel_negated, has_cancel_request, normalize
 from src.faq import FaqEntry, load_faq
 from src.generator import generate_body
 from src.guardrails import Flags, compute_flags
@@ -81,8 +81,6 @@ _COLLEAGUE_RE = re.compile(r"\bkoleg")
 
 # Asking to cancel AND to change something ("ZRUŠIŤ! Zle som vyplnil adresu", id 96): never cancel.
 _CHANGE_RE = re.compile(r"\bzmen\w*|\buprav\w*|\badres\w*")
-# Second key for the only side effect: the LLM label alone never cancels an order.
-_CANCEL_RE = re.compile(r"\bzrus\w*|\bstorn\w*")
 # e-shop excludes "darčekové položky" from returns; whether a bought gift package counts is unclear (id 69).
 _GIFT_RE = re.compile(r"\bdarcek\w*")
 _REPEAT_RE = re.compile(r"\btretikrat\b|\buz nie je prvykrat\b|\bopakovane\b|\bznova\b")
@@ -262,13 +260,17 @@ def cancelled_body(
 
 
 def _cancellation(category: Category, flags: Flags, normalized: str, gen_email: str | None) -> BotResult:
+    # First: never ask for the number of an order the customer may not want cancelled.
+    if cancel_negated(normalized):
+        return _agent("cancel negated - needs a human", category, flags)
     if not flags.order_numbers:
         return _reply([TEMPLATES["ask_order_number"]], category, "no order number", flags)
     if len(flags.order_numbers) > 1:
         return _agent("several order numbers - which one to cancel?", category, flags)
     if _CHANGE_RE.search(normalized):
         return _agent("cancel or change? needs a human", category, flags)
-    if not _CANCEL_RE.search(normalized):
+    # Second key for the only side effect: the LLM label alone never cancels an order.
+    if not has_cancel_request(normalized):
         return _agent("cancel without an explicit cancel word", category, flags)
 
     order = flags.order_numbers[0]

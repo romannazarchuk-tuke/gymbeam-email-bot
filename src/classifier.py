@@ -4,7 +4,7 @@ import re
 from typing import Literal, NamedTuple
 
 from src.config import settings
-from src.extract import normalize
+from src.extract import has_cancel_request, normalize
 from src.llm import LLMResult, chat_json, wrap_untrusted
 from src.schemas import Classification
 from src.taxonomy import DEFINITIONS, TIE_BREAK_RULES, Category
@@ -54,7 +54,7 @@ _RULES: dict[Category, re.Pattern[str]] = {
         r"\bposkoden\w*|\brozbit\w*|\bchyba\w*|\bexpirovan\w*|\bplesn\w*|\breklamac\w*"
         r"|\breklamov\w*|\bpokazen\w*|\bprazdn\w*|\bnespravn\w*|\b(?:iny|zly) produkt"
     ),
-    # Same stems as _CANCEL_RE in responder.py: also the imperative "zrušte", "zruš".
+    # Also the imperative "zrušte", "zruš". Counts only with has_cancel_request() (no negation in that sentence).
     Category.ORDER_CANCELLATION: re.compile(r"\bzrus\w*|\bstorn\w*"),
     Category.ORDER_MODIFICATION: re.compile(
         r"\bzmenit\b|\bzmena\b|\bzmenu\b|\bpridat\b|\bodobrat\b|\bupravit\b"
@@ -112,6 +112,8 @@ def _match_rules(subject: str, text: str) -> tuple[Category | None, str]:
     hits = {}
     for category, pattern in _RULES.items():
         match = pattern.search(normalized)
+        if match and category is Category.ORDER_CANCELLATION and not has_cancel_request(normalized):
+            continue  # "Nechcem zrušiť objednávku ..." is not a cancellation
         if match:
             hits[category] = match.group(0)
 

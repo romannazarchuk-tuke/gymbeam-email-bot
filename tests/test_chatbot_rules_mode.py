@@ -5,7 +5,7 @@ import re
 import pytest
 
 import src.responder as responder
-from src.classifier import Classified
+from src.classifier import Classified, classify_rules
 from src.faq import load_faq
 from src.orders_api import CancelResult
 from src.responder import RETURN_ADDRESS, TEMPLATES, respond
@@ -101,6 +101,43 @@ def test_cancel_imperative_reaches_api(cancel_calls):
     result = respond("", "Zrušte prosím objednávku 69743", use_llm=False)
     assert result.category == "order_cancellation"
     assert cancel_calls == ["69743"]
+
+
+NEGATED_CANCELS = [
+    "Nechcem zrušiť objednávku 45892, len potrebujem faktúru.",  # invented example from the review
+    "Nechcem, aby ste ju zrušili, objednávka 45892.",
+    "Objednávku 45892 nerušte, prosím.",
+    "Objednávku 45892 netreba zrušiť.",
+    "Objednávku 45892 nie je potrebné zrušiť.",
+    "Objednávku 45892 nemusíte zrušiť.",
+    "Objednávku 45892 nepotrebujem stornovať.",
+    "Nechcem obj. 45892 zrušiť.",  # the dot of "obj." does not end the sentence
+]
+
+
+@pytest.mark.parametrize("text", NEGATED_CANCELS)
+def test_negated_cancel_is_not_classified_as_cancellation(text):
+    assert classify_rules("", text) is not Category.ORDER_CANCELLATION
+
+
+@pytest.mark.parametrize("text", NEGATED_CANCELS)
+def test_negated_cancel_escalates(monkeypatch, cancel_calls, text):
+    # Force the label (an LLM could still say order_cancellation) to test the guard itself.
+    monkeypatch.setattr(
+        responder, "classify", lambda *args: Classified(Category.ORDER_CANCELLATION, "rules", "forced")
+    )
+    result = respond("", text, use_llm=False)
+    assert result.kind == "agent_message"
+    assert result.reason == "cancel negated - needs a human"
+    assert cancel_calls == []
+
+
+@pytest.mark.parametrize("email_id", [163, 138, 200])  # a negation, but in another sentence
+def test_negation_in_another_sentence_still_cancels(email, subject, bot, cancel_calls, email_id):
+    assert classify_rules(subject(email_id), email(email_id)) is Category.ORDER_CANCELLATION
+    result = bot(email_id)
+    assert result.reason == "cancelled via orders API"
+    assert len(cancel_calls) == 1
 
 
 def test_cancel_two_numbers_escalates(bot, cancel_calls):
