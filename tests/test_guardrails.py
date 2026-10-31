@@ -32,6 +32,29 @@ def test_legal_inflections_with_and_without_diacritics(text):
     assert legal_flag(text)
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "napíšem Slovenskej obchodnej inšpekcii",
+        "podnet na Obchodnú inšpekciu",
+        "obrátim sa na S.O.I.",
+        "obrátim sa na S. O. I.",
+        "napíšem SOI-ke",
+        "dám podnet SOIke",
+        "využijem spotrebiteľskú ochranu",
+        "půjdu k soudu",
+        "vyřešíme to soudem",
+    ],
+)
+def test_legal_more_forms(text):
+    assert legal_flag(text)
+
+
+@pytest.mark.parametrize("text", ["sójový proteín", "soil", "ochranný obal, spotreba do 2027"])
+def test_legal_not_flagged_lookalikes(text):
+    assert not legal_flag(text)
+
+
 @pytest.mark.parametrize("email_id", [1, 45, 254])
 def test_angry_flagged(email, email_id):
     assert angry_flag(email(email_id))

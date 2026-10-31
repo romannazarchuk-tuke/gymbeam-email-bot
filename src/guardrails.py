@@ -16,8 +16,11 @@ _LEGAL_RE = re.compile(
     # Not "pravn\w*": that would also match "právnická osoba" (a legal entity, id 129).
     # The cost: feminine "právnička" normalizes to the same "pravnicka" and is missed.
     r"|\bpravnik\w*|\bpravnici\b"
-    r"|\bsoi\b"
-    r"|\bochran\w*\s+spotrebitel\w*"
+    # SOI with case endings ("SOI-ke", "SOIku"), but not an open \w* ("soil"); also "S.O.I." and the full name.
+    r"|\bsoi(?:-\w{1,3}|ke|ku|ou|ky)?\b|\bs\.\s?o\.\s?i\b|\bobchodn\w*\s+inspekci\w*"
+    # both word orders: "ochrana spotrebiteľa", "spotrebiteľskú ochranu"
+    r"|\bochran\w*\s+spotrebitel\w*|\bspotrebitelsk\w*\s+ochran\w*"
+    r"|\bsoud\w*"  # Czech "soud", "soudem"
 )
 
 _ANGER_RE = re.compile(
