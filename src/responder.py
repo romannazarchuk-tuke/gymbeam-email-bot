@@ -74,6 +74,8 @@ TEMPLATES: dict[str, str] = {
 HEALTH_NOTE = "health question, escalated"
 MISSING_ITEM_NOTE = "missing item - check the shipment"
 COLLEAGUE_NOTE = "customer was told a colleague will follow up"
+# Two rejected bodies -> template: what the model wanted to hand to a colleague may be unanswered (id 33).
+FALLBACK_NOTE = "reply fell back to the template - check the email for unanswered questions"
 # A generated body that mentions a colleague ("kolega", "kolegovi") is a promise: the agent must get it.
 _COLLEAGUE_RE = re.compile(r"\bkoleg")
 
@@ -160,6 +162,7 @@ def _reply(
     reply_source: Literal["generated", "template"] = "template",
     validator_reasons: list[str] | None = None,
     generation: Generation | None = None,
+    fell_back: bool = False,
 ) -> BotResult:
     """Greeting + optional calming phrase + body + optional health sentence + signature."""
     parts = [TEMPLATES["greeting"]]
@@ -171,6 +174,8 @@ def _reply(
     parts.append(TEMPLATES["signature"])
     if reply_source == "generated" and _COLLEAGUE_RE.search(normalize(" ".join(body))):
         agent_note = f"{agent_note}; {COLLEAGUE_NOTE}" if agent_note else COLLEAGUE_NOTE
+    if fell_back:
+        agent_note = f"{agent_note}; {FALLBACK_NOTE}" if agent_note else FALLBACK_NOTE
     return BotResult(
         kind="customer_reply",
         text="\n\n".join(parts),
@@ -196,7 +201,12 @@ def _body(
     gen = generate_body(gen_email, action, facts, flags.order_numbers, flags.angry, generation.template)
     generation.generated, generation.rejected, generation.attempts = gen.body, gen.rejected, gen.attempts
     body = [gen.body] if gen.body is not None else template
-    return {"body": body, "reply_source": gen.used, "validator_reasons": gen.reasons, "generation": generation}
+    # Template without an LLM error = both bodies were rejected (an unavailable LLM is not a fallback).
+    fell_back = gen.used == "template" and not any(r.startswith("llm_error") for r in gen.reasons)
+    return {
+        "body": body, "reply_source": gen.used, "validator_reasons": gen.reasons, "generation": generation,
+        "fell_back": fell_back,
+    }
 
 
 def _order_ref(flags: Flags) -> str:

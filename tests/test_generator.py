@@ -168,6 +168,16 @@ def test_respond_template_after_two_bad_bodies(monkeypatch, fake_llm, llm_on, em
     assert result.reply_source == "template"
     assert COMPLAINT_TEMPLATE in result.text and BAD not in result.text
     assert "contains:Ahoj" in result.validator_reasons
+    assert result.agent_note == responder.FALLBACK_NOTE  # the agent checks for unanswered questions
+    assert responder.FALLBACK_NOTE not in result.text
+
+
+def test_llm_error_is_not_a_fallback(monkeypatch, fake_llm, llm_on, email, subject):
+    fake_llm(LLMResult(error="llm_unavailable: APIConnectionError", attempts=1))
+    force_category(monkeypatch, Category.COMPLAINT)
+    result = respond(subject(13), email(13))
+    assert result.reply_source == "template"
+    assert result.agent_note is None
 
 
 def test_angry_customer_gets_calming_phrase_from_code(monkeypatch, fake_llm, llm_on):
