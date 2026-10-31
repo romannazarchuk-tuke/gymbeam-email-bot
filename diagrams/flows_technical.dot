@@ -74,7 +74,7 @@ digraph flows {
   subgraph cluster_return {
     label="return_refund (34)"; style="rounded"; color="#888888"; fontsize=14;
     r_gift  [label="Darček?\n(darček*)"];
-    r_gesc  [label="ESKALÁCIA: vrátenie darčeka,\ndarčekové položky sa nevracajú,\nrozhodne človek", fillcolor="#f4c7c3"];
+    r_gesc  [label="ESKALÁCIA: darčekové položky sú\nz vrátenia vylúčené; nie je jasné,\nči to platí pre kúpený darček –\nrozhodne človek", fillcolor="#f4c7c3"];
     r_ref   [label="Presne 1 číslo objednávky?\náno -> použije sa\nnie -> „číslo tvojej objednávky“"];
     r_reply [label="ODPOVEĎ: pokyny na vrátenie\nHlavná 1, Košice,\n„Vratka“ + číslo objednávky", fillcolor="#c6e9c4"];
     r_faq   [label="+ jedno overené FAQ o vrátení,\nak sedí presne jedno kľúčové slovo", fillcolor="#c6e9c4"];

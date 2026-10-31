@@ -61,7 +61,7 @@ digraph customer_flows {
   subgraph cluster_return {
     label="Vrátenie tovaru (34)"; style="rounded"; color="#888888"; fontsize=14;
     r_gift  [label="Ide o darček?"];
-    r_gesc  [label="CC AGENT: darčekové položky\nsa nevracajú, rozhodne človek", fillcolor="#f4c7c3"];
+    r_gesc  [label="CC AGENT: darčekové položky sú\nz vrátenia vylúčené; nie je jasné,\nči to platí pre kúpený darček –\nrozhodne človek", fillcolor="#f4c7c3"];
     r_num   [label="Uviedol číslo objednávky?"];
     r_reply [label="ODPOVEĎ: pošli tovar na\nHlavná 1, 040 01 Košice,\nna balík „Vratka“ + číslo objednávky\n(bez čísla: „číslo tvojej objednávky“)\n+ overené FAQ (napr. kedy prídu peniaze)", fillcolor="#c6e9c4"];
     r_gift -> r_gesc [label=" áno"];
