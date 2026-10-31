@@ -18,6 +18,7 @@ from src.guardrails import compute_flags
 EMAILS_PATH = Path("data/emails.csv")
 GOLD_PATH = Path("data/gold_labels.csv")
 OUTPUT_PATH = Path("emails_categorized.csv")
+LIMIT_OUTPUT_PATH = Path("emails_categorized.limit.csv")  # git-ignored; --limit never touches OUTPUT_PATH
 
 UNKNOWN = "unknown"
 MAX_LLM_UNAVAILABLE_IN_A_ROW = 3  # e.g. the daily free-tier quota is used up
@@ -69,8 +70,10 @@ def main() -> None:
     args = parser.parse_args()
 
     emails = pd.read_csv(EMAILS_PATH)
+    output_path = OUTPUT_PATH
     if args.limit:
         emails = emails.head(args.limit)
+        output_path = LIMIT_OUTPUT_PATH
     print(f"Labeling {len(emails)} emails (LLM: {settings.LLM_MODEL if settings.llm_enabled else 'off'})")
 
     rows = []
@@ -89,7 +92,7 @@ def main() -> None:
                 sys.exit(
                     f"\nABORTED: LLM unavailable {unavailable_in_a_row} times in a row "
                     f"(last error: {error}). Processed {i}/{len(emails)}. "
-                    f"{OUTPUT_PATH} was NOT written."
+                    f"{output_path} was NOT written."
                 )
         else:
             unavailable_in_a_row = 0
@@ -98,8 +101,8 @@ def main() -> None:
             time.sleep(settings.LLM_REQUEST_DELAY_SECONDS)
 
     labeled = pd.DataFrame(rows).drop(columns="_llm_error")
-    labeled.to_csv(OUTPUT_PATH, index=False, encoding="utf-8")
-    print(f"\nSaved {OUTPUT_PATH} ({len(labeled)} rows)")
+    labeled.to_csv(output_path, index=False, encoding="utf-8")
+    print(f"\nSaved {output_path} ({len(labeled)} rows)")
 
     print("\nCount per category:")
     print(labeled["category"].value_counts().to_string())

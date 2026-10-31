@@ -14,6 +14,10 @@ __pycache__/
 *.pdf
 !flow_diagrams.pdf
 
+# Partial --limit runs (never the deliverables)
+emails_categorized.limit.csv
+data/reply_eval.limit.csv
+
 # Local-only files
 CLAUDE.md
 data/faq_sources/
