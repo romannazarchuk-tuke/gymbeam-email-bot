@@ -130,6 +130,49 @@ def test_main_ids_updates_the_csv_in_place(monkeypatch, tmp_path, emails):
     assert saved.loc[12, "generated_text"] == "nechať"
 
 
+@pytest.fixture
+def full_run(monkeypatch, tmp_path, emails):
+    """full_run(*args) -> runs main() on 3 emails with a fake respond(); every path in tmp_path."""
+    input_path = tmp_path / "emails_categorized.csv"
+    emails.to_csv(input_path, index=False)
+    monkeypatch.setattr(ev, "INPUT_PATH", input_path)
+    monkeypatch.setattr(ev, "OUTPUT_PATH", tmp_path / "reply_eval.csv")
+    monkeypatch.setattr(ev, "NEW_OUTPUT_PATH", tmp_path / "reply_eval.new.csv")
+    monkeypatch.setattr(ev, "settings", Settings(LLM_BASE_URL="http://fake", LLM_MODEL=MODEL))
+    monkeypatch.setattr(ev, "respond", FakeRespond("Nové telo."))
+
+    def run(*args: str) -> None:
+        monkeypatch.setattr(sys, "argv", ["evaluate_replies.py", *args])
+        ev.main()
+    return run
+
+
+def test_full_run_never_overwrites_the_reviewed_csv(full_run, capsys):
+    ev.OUTPUT_PATH.write_text("reviewed", encoding="utf-8")
+    full_run()
+    assert ev.OUTPUT_PATH.read_text(encoding="utf-8") == "reviewed"
+    assert len(pd.read_csv(ev.NEW_OUTPUT_PATH)) == 3
+    assert str(ev.NEW_OUTPUT_PATH) in capsys.readouterr().out
+
+
+def test_full_run_overwrites_only_with_the_flag(full_run):
+    ev.OUTPUT_PATH.write_text("reviewed", encoding="utf-8")
+    full_run("--overwrite")
+    assert len(pd.read_csv(ev.OUTPUT_PATH)) == 3
+    assert not ev.NEW_OUTPUT_PATH.exists()
+
+
+def test_first_full_run_writes_the_csv(full_run):
+    full_run()
+    assert len(pd.read_csv(ev.OUTPUT_PATH)) == 3
+    assert not ev.NEW_OUTPUT_PATH.exists()
+
+
+def test_overwrite_only_for_a_full_run(full_run):
+    with pytest.raises(SystemExit):
+        full_run("--ids", "33", "--overwrite")
+
+
 def test_eval_row_records_the_model_only_when_generation_ran():
     email = pd.DataFrame({"id": [68]}).itertuples().__next__()
     template_only = BotResult(kind="customer_reply", text="Ahoj,\n\nx\n\nTím zákazníckej podpory", body="x",

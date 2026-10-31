@@ -7,6 +7,7 @@ Cancellation emails call the live mock orders API (it is stateless, so this is h
 
 --revalidate  no LLM calls: run the current validator over every generated_text in data/reply_eval.csv.
 --ids 33,31   regenerate only these rows in place; all other rows (and the reviewer columns) stay unchanged.
+A full run never replaces an existing data/reply_eval.csv: it writes data/reply_eval.new.csv unless --overwrite.
 """
 
 import argparse
@@ -27,6 +28,8 @@ from src.taxonomy import Category
 INPUT_PATH = Path("emails_categorized.csv")
 OUTPUT_PATH = Path("data/reply_eval.csv")
 LIMIT_OUTPUT_PATH = Path("data/reply_eval.limit.csv")  # git-ignored; --limit never touches OUTPUT_PATH
+# git-ignored; a full run writes here when OUTPUT_PATH (with the manual review) exists and --overwrite is not given
+NEW_OUTPUT_PATH = Path("data/reply_eval.new.csv")
 
 MAX_LLM_UNAVAILABLE_IN_A_ROW = 3  # e.g. the daily free-tier quota is used up
 FIXED_TEMPLATE = "-"  # action of a reply with no generation step (ask for order number, missing item, ...)
@@ -163,8 +166,21 @@ def regenerate(evaluated: pd.DataFrame, emails: pd.DataFrame, ids: list[int], mo
     return pd.DataFrame(rows, columns=COLUMNS)
 
 
-def run_full(emails: pd.DataFrame, limit: int | None) -> None:
-    output_path = LIMIT_OUTPUT_PATH if limit else OUTPUT_PATH
+def full_run_path(limit: int | None, overwrite: bool) -> Path:
+    """Never overwrite the reviewed OUTPUT_PATH by accident."""
+    if limit:
+        return LIMIT_OUTPUT_PATH
+    if OUTPUT_PATH.exists() and not overwrite:
+        print(
+            f"NOTE: {OUTPUT_PATH} exists (it may hold the manual review): writing {NEW_OUTPUT_PATH} instead. "
+            "Use --overwrite to replace it."
+        )
+        return NEW_OUTPUT_PATH
+    return OUTPUT_PATH
+
+
+def run_full(emails: pd.DataFrame, limit: int | None, overwrite: bool = False) -> None:
+    output_path = full_run_path(limit, overwrite)
     rows = []
     unavailable_in_a_row = 0
     for email in emails.itertuples():
@@ -213,7 +229,12 @@ def main() -> None:
     mode.add_argument("--limit", type=int, help="stop after N customer replies")
     mode.add_argument("--revalidate", action="store_true", help="re-check generated bodies, no LLM calls")
     mode.add_argument("--ids", type=_parse_ids, help="regenerate only these rows, e.g. 33,31")
+    parser.add_argument(
+        "--overwrite", action="store_true", help=f"a full run may replace an existing {OUTPUT_PATH}"
+    )
     args = parser.parse_args()
+    if args.overwrite and (args.limit or args.revalidate or args.ids):
+        parser.error("--overwrite only applies to a full run")
 
     emails = load_emails()
     if args.revalidate:
@@ -233,7 +254,7 @@ def main() -> None:
         saved = save_csv(updated, OUTPUT_PATH)
         print(f"\nSaved {saved} ({len(args.ids)} ids requested, {len(updated)} rows in total)")
         return
-    run_full(emails, args.limit)
+    run_full(emails, args.limit, args.overwrite)
 
 
 if __name__ == "__main__":

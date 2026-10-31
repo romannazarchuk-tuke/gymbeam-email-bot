@@ -22,6 +22,9 @@ data/reply_eval.limit.csv
 emails_categorized.[0-9]*.csv
 data/reply_eval.[0-9]*.csv
 
+# A full evaluation run that must not overwrite the reviewed data/reply_eval.csv
+data/reply_eval.new*.csv
+
 # Local-only files
 CLAUDE.md
 data/faq_sources/
