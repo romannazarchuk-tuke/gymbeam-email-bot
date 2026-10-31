@@ -113,6 +113,7 @@ class Generation(BaseModel):
 class BotResult(BaseModel):
     kind: Literal["customer_reply", "agent_message"]
     text: str  # the reply for the customer, or the system line for a CC agent
+    body: str | None = None  # the reply body without greeting, calming phrase, health sentence, signature
     category: str | None
     reason: str
     order_numbers: list[str] = Field(default_factory=list)
@@ -171,6 +172,7 @@ def _reply(
     return BotResult(
         kind="customer_reply",
         text="\n\n".join(parts),
+        body="\n".join(body),
         category=category.value,
         reason=reason,
         order_numbers=flags.order_numbers,
