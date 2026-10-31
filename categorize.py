@@ -31,6 +31,7 @@ def label_email(row) -> dict:
         "subject": row.subject,
         "email_text": row.email_text,
         "category": result.category.value if result.category else UNKNOWN,
+        "kind": result.kind or "",  # only the LLM labels it
         "category_reason": result.reason,
         "detected_language": result.language,
         "order_numbers": ";".join(flags.order_numbers),

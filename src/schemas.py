@@ -2,12 +2,35 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from src.taxonomy import Category
+
+Kind = Literal[
+    "spam_or_scam", "partnership", "sponsorship_or_event", "other",
+    "damaged", "wrong_item", "missing_item", "expired_or_defective", "process_question",
+]
+NON_CUSTOMER_KINDS = ("spam_or_scam", "partnership", "sponsorship_or_event", "other")
+COMPLAINT_KINDS = ("damaged", "wrong_item", "missing_item", "expired_or_defective", "process_question")
+_KINDS_BY_CATEGORY = {Category.NON_CUSTOMER: NON_CUSTOMER_KINDS, Category.COMPLAINT: COMPLAINT_KINDS}
 
 
 class Classification(BaseModel):
     category: Category
+    kind: Kind | None = None
     language: Literal["sk", "cs", "en", "de", "other"]
     reason: str = Field(max_length=250, description="Why this category, in English, max 20 words.")
+
+    @model_validator(mode="after")
+    def kind_fits_category(self) -> "Classification":
+        """A wrong combination fails validation, so chat_json() retries with this message as feedback."""
+        allowed = _KINDS_BY_CATEGORY.get(self.category)
+        if allowed is None:
+            if self.kind is not None:
+                raise ValueError(f"kind must be null for category {self.category.value}, got {self.kind!r}")
+        elif self.kind not in allowed:
+            raise ValueError(
+                f"kind {self.kind!r} is not allowed for category {self.category.value}; "
+                f"use one of: {', '.join(allowed)}"
+            )
+        return self

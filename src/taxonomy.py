@@ -22,7 +22,7 @@ DEFINITIONS: dict[Category, str] = {
     Category.COMPLAINT: "goods arrived damaged, wrong, missing, empty, expired or defective, or the customer asks how to file a complaint.",
     Category.PRODUCT_QUESTION: "questions about a product (composition, flavour, size, usage, dosing, recommendations, allergies, origin).",
     Category.GENERAL_FAQ: "general shop questions not about one order or one product (shipping options and prices, payment methods, stores, opening hours, account, invoices for companies, discounts, newsletter).",
-    Category.NON_CUSTOMER: "spam, scams, phishing, and partnership, sponsorship or donation requests. No automatic reply: spam and phishing are dropped; partnership, sponsorship, donation and wholesale requests are forwarded to a human.",
+    Category.NON_CUSTOMER: "spam, scams, phishing, and partnership, sponsorship or donation requests. No automatic reply: spam and phishing are archived automatically; partnership, sponsorship, donation and wholesale requests are forwarded to a human.",
 }
 
 TIE_BREAK_RULES: list[str] = [

@@ -15,7 +15,8 @@ EXIT_WORD = "exit"
 
 def format_result(result: BotResult) -> str:
     if result.kind == "agent_message":
-        return f"[SPRÁVA PRE CC AGENTA] {result.text}"
+        label = "[SPRÁVA PRE CC AGENTA]" if result.needs_human else "[SYSTÉMOVÁ SPRÁVA]"
+        return f"{label} {result.text}"
     out = f"[ODPOVEĎ PRE ZÁKAZNÍKA]\n{result.text}\n\nreply_source: {result.reply_source}"
     if result.validator_reasons:
         out += f" (rejected: {', '.join(result.validator_reasons)})"

@@ -69,11 +69,14 @@ _CANCEL_RE = re.compile(r"\bzrus\w*|\bstorn\w*")
 # e-shop excludes "darčekové položky" from returns; whether a bought gift package counts is unclear (id 69).
 _GIFT_RE = re.compile(r"\bdarcek\w*")
 _REPEAT_RE = re.compile(r"\btretikrat\b|\buz nie je prvykrat\b|\bopakovane\b|\bznova\b")
-# Same idea as non_customer_kind() in analysis.ipynb.
-_SPAM_RE = re.compile(
-    r"www\.|http|klikn|vyhr|loteri|recept|invest|bitcoin|kryptomen|profit|miracle|geld|penis"
-)
-_PARTNER_RE = re.compile(r"sponzor|partner|spoluprac|darov|charit|podpor|prispiet|velkoobchod")
+
+# non_customer kind (labeled by the LLM) -> message for a human; spam_or_scam is handled in _non_customer().
+NON_CUSTOMER_MESSAGES = {
+    "partnership": "partnership - forward to a human",
+    "sponsorship_or_event": "sponsorship or event - forward to a human",
+    "other": "non-customer, other - forward to a human",
+    None: "non-customer - not split without the LLM, forward to a human",
+}
 
 FAQ_PROMPT_VERSION = "faq-pick-v1"
 FAQ_SYSTEM_PROMPT = (
@@ -93,6 +96,7 @@ class BotResult(BaseModel):
     agent_note: str | None = None  # a customer reply can also carry a note for the agent
     reply_source: Literal["generated", "template"] | None = None  # None for agent messages
     validator_reasons: list[str] = Field(default_factory=list)  # why generated bodies were rejected
+    needs_human: bool = True  # False only for spam that is archived automatically
 
 
 @lru_cache(maxsize=1)
@@ -104,7 +108,7 @@ def agent_line(reason: str, category: str | None, order_numbers: list[str]) -> s
     return f"reason: {reason} | category: {category or '-'} | order: {', '.join(order_numbers) or '-'}"
 
 
-def _agent(reason: str, category: Category | None, flags: Flags) -> BotResult:
+def _agent(reason: str, category: Category | None, flags: Flags, needs_human: bool = True) -> BotResult:
     marks = [name for name, on in (("angry", flags.angry), ("health", flags.health)) if on]
     if marks:
         reason = f"{reason} [{', '.join(marks)}]"
@@ -115,6 +119,7 @@ def _agent(reason: str, category: Category | None, flags: Flags) -> BotResult:
         category=value,
         reason=reason,
         order_numbers=flags.order_numbers,
+        needs_human=needs_human,
     )
 
 
@@ -284,12 +289,14 @@ def _general_faq(
     return _reply(category=category, reason=f"faq {entry.id}", flags=flags, **reply)
 
 
-def _non_customer(category: Category, flags: Flags, normalized: str) -> BotResult:
-    if _SPAM_RE.search(normalized):
-        return _agent("spam - no action", category, flags)
-    if _PARTNER_RE.search(normalized):
-        return _agent("partnership request - forward to a human", category, flags)
-    return _agent("non_customer, unsure - forward to a human", category, flags)
+def _non_customer(category: Category, flags: Flags, kind: str | None) -> BotResult:
+    """The action comes from the LLM's kind; rules-only (kind None) never splits."""
+    if kind == "spam_or_scam":
+        # An order number or a legal word may mean a real customer: a human looks at it.
+        if flags.order_numbers or flags.legal:
+            return _agent("possible spam - forward to a human", category, flags)
+        return _agent("spam - archived automatically, no human needed", category, flags, needs_human=False)
+    return _agent(NON_CUSTOMER_MESSAGES.get(kind, NON_CUSTOMER_MESSAGES["other"]), category, flags)
 
 
 def respond(subject: str, text: str, use_llm: bool = True, generate: bool = True) -> BotResult:
@@ -328,4 +335,4 @@ def respond(subject: str, text: str, use_llm: bool = True, generate: bool = True
         return _agent("order status - no order-status API", category, flags)
     if category is Category.ORDER_MODIFICATION:
         return _agent("order modification - no modification API", category, flags)
-    return _non_customer(category, flags, normalized)
+    return _non_customer(category, flags, classified.kind)

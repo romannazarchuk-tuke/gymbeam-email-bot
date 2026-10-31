@@ -207,16 +207,17 @@ def test_complaint_never_gets_faq(email, subject, cancel_calls):
     assert "14 dní" not in result.text
 
 
-def test_spam(bot):
-    assert bot(23).reason.startswith("spam - no action")
+@pytest.mark.parametrize("email_id", [23, 118])  # spam and a partnership request
+def test_non_customer_not_split_without_llm(bot, email_id):
+    result = bot(email_id)
+    assert result.category == "non_customer"
+    # email 23 is also angry: " [angry]" is appended
+    assert result.reason.startswith("non-customer - not split without the LLM, forward to a human")
+    assert result.needs_human is True
 
 
 def test_spam_not_classified_by_rules(bot):
     assert bot(51).kind == "agent_message"
-
-
-def test_partnership_forwarded(bot):
-    assert bot(118).reason == "partnership request - forward to a human"
 
 
 def test_order_status_goes_to_agent(bot):
