@@ -181,14 +181,19 @@ def test_not_cancellable_missing_address_and_vratka():
     assert check("not_cancellable", body) == ["missing:address", "missing:Vratka"]
 
 
-def test_health_missing_lekar():
+def test_health_nutrition_advisor_alone_passes():
     body = "S touto otázkou ti najlepšie poradí výživový poradca, my ti radiť nevieme."
-    assert check("health", body) == ["missing:lekár"]
+    assert check("health", body) == []
 
 
-def test_health_missing_vyzivovy():
+def test_health_doctor_alone_passes():
     body = "S touto otázkou ti najlepšie poradí tvoj lekár, my ti radiť nevieme, prepáč."
-    assert check("health", body) == ["missing:výživov"]
+    assert check("health", body) == []
+
+
+def test_health_missing_both_referrals():
+    body = "S touto otázkou ti radiť nevieme, prepáč. Odpovie ti náš kolega."
+    assert check("health", body) == ["missing:výživov|lekár"]
 
 
 def test_faq_missing_number():

@@ -94,7 +94,8 @@ def _required(body: str, action: str, facts: list[str], order_numbers: list[str]
         needed += [("status", bool(stems) and all(s in normalize(body) for s in stems))]
         needed += [("address", RETURN_ADDRESS in body), ("Vratka", "Vratka" in body)]
     elif action == "health":
-        needed += [("výživov", "výživov" in lower), ("lekár", "lekár" in lower)]
+        # The assignment: refer to "výživového poradcu alebo lekára", so one of the two is enough.
+        needed.append(("výživov|lekár", "výživov" in lower or "lekár" in lower))
     elif action == "faq":
         body_numbers = _numbers(body)
         needed += [(f"number:{n}", n in body_numbers) for n in sorted(_numbers(" ".join(facts)))]
