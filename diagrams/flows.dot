@@ -1,123 +1,134 @@
 // Conversation flows of chatbot.py, mirroring src/responder.py (respond() and its handlers).
+// Reader-facing labels are in Slovak; code identifiers, category and kind values stay in English.
 // Render:
 //   dot -Tpng -Gdpi=150 diagrams/flows.dot -o flow_diagrams.png
 //   dot -Tpdf diagrams/flows.dot -o flow_diagrams.pdf
-// Clusters: the 4 most frequent categories in emails_categorized.csv (product_question 56,
-// order_status 41, complaint 38, general_faq 35) + return_refund (34) + order_cancellation (24,
+// Clusters: the 4 most frequent categories in emails_categorized.csv (product_question 55,
+// order_status 41, complaint 39, general_faq 35) + return_refund (34) + order_cancellation (24,
 // the assignment's example). order_modification (24) and non_customer (22) share one small cluster.
 
 digraph flows {
   graph [rankdir=TB, fontname="Arial", fontsize=16, newrank=true, nodesep=0.35, ranksep=0.45,
-         label="E-shop email bot: conversation flows (mirrors src/responder.py)", labelloc=t];
+         label="E-mailový bot: priebeh konverzácie (zodpovedá src/responder.py)", labelloc=t];
   node  [fontname="Arial", fontsize=12, shape=box, style="rounded,filled", fillcolor="#ffffff",
          color="#555555", margin="0.15,0.08"];
   edge  [fontname="Arial", fontsize=11, color="#555555"];
 
-  // Colours: escalation = red, customer reply = green, API call = blue, step / check = white.
+  // Colours: escalation = red, customer reply = green, archive = yellow, API call = blue, step = white.
   // ---------------------------------------------------------------- shared start
-  start    [label="Customer email\n(subject + text)", shape=oval, fillcolor="#eeeeee"];
-  flags    [label="compute_flags() - regex, no LLM\nlegal | angry | health | order numbers (5 digits)"];
-  legal    [label="ESCALATE: legal\n(súd, právnik, SOI,\nochrana spotrebiteľa)\nno customer reply", fillcolor="#f4c7c3"];
-  classify [label="classify()\nLLM (Pydantic + retry, max 3)\nif off or failed -> keyword rules"];
-  unknown  [label="ESCALATE: unclassified\n(rules unsure / no keyword,\nLLM error noted)", fillcolor="#f4c7c3"];
-  dispatch [label="category handler", shape=diamond, margin="0.05,0.05"];
+  start    [label="E-mail zákazníka\n(predmet + text)", shape=oval, fillcolor="#eeeeee"];
+  flags    [label="compute_flags() – regex, bez LLM\nlegal | angry | health | čísla objednávok (5 číslic)"];
+  legal    [label="ESKALÁCIA: právna téma\n(súd, právnik, SOI,\nochrana spotrebiteľa)\nbez odpovede zákazníkovi", fillcolor="#f4c7c3"];
+  classify [label="classify()\nLLM (Pydantic + retry, max. 3) -> category + kind\nak je LLM vypnuté alebo zlyhá -> pravidlá\n(kľúčové slová, bez kind)"];
+  unknown  [label="ESKALÁCIA: nezaradené\n(pravidlá si nie sú isté / žiadne\nkľúčové slovo, chyba LLM v dôvode)", fillcolor="#f4c7c3"];
+  dispatch [label="handler podľa\nkategórie", shape=diamond, margin="0.05,0.05"];
 
   start -> flags;
-  flags -> legal    [label=" legal word found\n (checked first)"];
-  flags -> classify [label=" no legal word"];
+  flags -> legal    [label=" nájdené právne slovo\n (kontroluje sa ako prvé)"];
+  flags -> classify [label=" žiadne právne slovo"];
   classify -> unknown  [label=" category = None"];
-  classify -> dispatch [label=" one category"];
+  classify -> dispatch [label=" jedna kategória"];
 
   // ---------------------------------------------------------------- order_cancellation
   subgraph cluster_cancel {
     label="order_cancellation (24)"; style="rounded"; color="#888888"; fontsize=14;
-    c_count  [label="How many order numbers\nin the email?"];
-    c_ask    [label="REPLY: ask for the\norder number", fillcolor="#c6e9c4"];
-    c_many   [label="ESCALATE: several numbers,\nwhich one to cancel?", fillcolor="#f4c7c3"];
-    c_change [label="Also change words?\n(zmeniť, upraviť, adresa)"];
-    c_mixed  [label="ESCALATE: cancel or change?\nneeds a human", fillcolor="#f4c7c3"];
-    c_word   [label="Explicit cancel word?\n(zruš*, storn*)\nthe LLM label alone never cancels"];
-    c_noword [label="ESCALATE: cancel without\nan explicit cancel word", fillcolor="#f4c7c3"];
-    c_api    [label="POST orders API\n{\"order_number\": \"...\"}\noutcome from JSON body only", fillcolor="#c9daf8"];
-    c_ok     [label="REPLY: order cancelled\n+ refund amount from the API", fillcolor="#c6e9c4"];
-    c_status [label="current_status known\nand non-cancellable?"];
-    c_not    [label="REPLY: cannot cancel, status +\nreturn: Hlavná 1, Košice,\n\"Vratka\" + order number", fillcolor="#c6e9c4"];
-    c_odd    [label="ESCALATE: unexpected\nstatus from the API", fillcolor="#f4c7c3"];
-    c_nf     [label="REPLY: order not found,\ncheck the number", fillcolor="#c6e9c4"];
-    c_err    [label="ESCALATE: API error\n(timeout, 401, 5xx, not configured,\nunexpected body, other order)", fillcolor="#f4c7c3"];
+    c_count  [label="Koľko čísel objednávok\nje v e-maile?"];
+    c_ask    [label="ODPOVEĎ: požiadať\no číslo objednávky\n(len šablóna)", fillcolor="#c6e9c4"];
+    c_many   [label="ESKALÁCIA: viac čísel,\nktorú objednávku zrušiť?", fillcolor="#f4c7c3"];
+    c_change [label="Aj slová o zmene?\n(zmeniť, upraviť, adresa)"];
+    c_mixed  [label="ESKALÁCIA: zrušiť alebo zmeniť?\nrozhodne človek", fillcolor="#f4c7c3"];
+    c_word   [label="Výslovné slovo o zrušení?\n(zruš*, storn*)\nsamotná kategória od LLM nikdy nezruší"];
+    c_noword [label="ESKALÁCIA: zrušenie bez\nvýslovného slova o zrušení", fillcolor="#f4c7c3"];
+    c_api    [label="POST orders API\n{\"order_number\": \"...\"}\nvýsledok len z JSON tela", fillcolor="#c9daf8"];
+    c_ok     [label="ODPOVEĎ: objednávka zrušená\n+ suma vrátenia z API\n(nie pri pending_payment –\nnič nebolo zaplatené)", fillcolor="#c6e9c4"];
+    c_status [label="current_status známy\na nedá sa zrušiť?"];
+    c_not    [label="ODPOVEĎ: nedá sa zrušiť, stav +\nvrátenie: Hlavná 1, Košice,\n„Vratka“ + číslo objednávky", fillcolor="#c6e9c4"];
+    c_odd    [label="ESKALÁCIA: neočakávaný\nstav z API", fillcolor="#f4c7c3"];
+    c_nf     [label="ODPOVEĎ: objednávka nenájdená,\nskontroluj číslo\n(len šablóna)", fillcolor="#c6e9c4"];
+    c_err    [label="ESKALÁCIA: chyba API\n(timeout, 401, 5xx, nenastavené,\nneočakávané telo, iná objednávka)", fillcolor="#f4c7c3"];
 
-    c_count  -> c_ask    [label=" 0 - missing data"];
-    c_count  -> c_many   [label=" 2 or more"];
-    c_count  -> c_change [label=" exactly 1"];
-    c_change -> c_mixed  [label=" yes"];
-    c_change -> c_word   [label=" no"];
-    c_word   -> c_noword [label=" no"];
-    c_word   -> c_api    [label=" yes"];
-    c_api    -> c_ok     [label=" success +\n same order"];
+    c_count  -> c_ask    [label=" 0 – chýba údaj"];
+    c_count  -> c_many   [label=" 2 a viac"];
+    c_count  -> c_change [label=" presne 1"];
+    c_change -> c_mixed  [label=" áno"];
+    c_change -> c_word   [label=" nie"];
+    c_word   -> c_noword [label=" nie"];
+    c_word   -> c_api    [label=" áno"];
+    c_api    -> c_ok     [label=" success +\n tá istá objednávka"];
     c_api    -> c_status [label=" ORDER_NOT_\n CANCELLABLE"];
     c_api    -> c_nf     [label=" ORDER_NOT_\n FOUND"];
-    c_api    -> c_err    [label=" anything else"];
-    c_status -> c_not    [label=" yes (sent, delivered,\n received)"];
-    c_status -> c_odd    [label=" no / missing"];
+    c_api    -> c_err    [label=" čokoľvek iné"];
+    c_status -> c_not    [label=" áno (sent, delivered,\n received)"];
+    c_status -> c_odd    [label=" nie / chýba"];
   }
 
   // ---------------------------------------------------------------- return_refund
   subgraph cluster_return {
     label="return_refund (34)"; style="rounded"; color="#888888"; fontsize=14;
-    r_ref   [label="Exactly 1 order number?\nyes -> use it\nno -> \"číslo tvojej objednávky\""];
-    r_reply [label="REPLY: return instructions\nHlavná 1, Košice,\n\"Vratka\" + order number", fillcolor="#c6e9c4"];
-    r_faq   [label="+ one verified returns FAQ\nif exactly one keyword matches", fillcolor="#c6e9c4"];
+    r_gift  [label="Darček?\n(darček*)"];
+    r_gesc  [label="ESKALÁCIA: vrátenie darčeka,\ndarčekové položky sa nevracajú,\nrozhodne človek", fillcolor="#f4c7c3"];
+    r_ref   [label="Presne 1 číslo objednávky?\náno -> použije sa\nnie -> „číslo tvojej objednávky“"];
+    r_reply [label="ODPOVEĎ: pokyny na vrátenie\nHlavná 1, Košice,\n„Vratka“ + číslo objednávky", fillcolor="#c6e9c4"];
+    r_faq   [label="+ jedno overené FAQ o vrátení,\nak sedí presne jedno kľúčové slovo", fillcolor="#c6e9c4"];
+    r_gift  -> r_gesc  [label=" áno"];
+    r_gift  -> r_ref   [label=" nie"];
     r_ref   -> r_reply;
-    r_reply -> r_faq [label=" optional"];
+    r_reply -> r_faq [label=" voliteľne"];
   }
 
   // ---------------------------------------------------------------- complaint
   subgraph cluster_complaint {
-    label="complaint (38)"; style="rounded"; color="#888888"; fontsize=14;
-    k_repeat [label="Repeat complaint?\n(tretíkrát, už nie je prvýkrát,\nopakovane, znova)"];
-    k_esc    [label="ESCALATE:\nrepeat complaint", fillcolor="#f4c7c3"];
-    k_reply  [label="REPLY: complaint instructions\nHlavná 1, Košice,\n\"Reklamácia\" + order number\n(or \"číslo tvojej objednávky\")", fillcolor="#c6e9c4"];
-    k_repeat -> k_esc   [label=" yes"];
-    k_repeat -> k_reply [label=" no"];
+    label="complaint (39)"; style="rounded"; color="#888888"; fontsize=14;
+    k_repeat  [label="Opakovaná reklamácia?\n(tretíkrát, už nie je prvýkrát,\nopakovane, znova)"];
+    k_esc     [label="ESKALÁCIA:\nopakovaná reklamácia", fillcolor="#f4c7c3"];
+    k_kind    [label="kind od LLM"];
+    k_missing [label="ODPOVEĎ: „Kolega skontroluje\ntvoju zásielku a ozve sa ti.“\n(len šablóna)\n+ poznámka pre CC agenta", fillcolor="#c6e9c4"];
+    k_reply   [label="ODPOVEĎ: pokyny na reklamáciu\nHlavná 1, Košice,\n„Reklamácia“ + číslo objednávky\n(alebo „číslo tvojej objednávky“)", fillcolor="#c6e9c4"];
+    k_repeat -> k_esc     [label=" áno"];
+    k_repeat -> k_kind    [label=" nie"];
+    k_kind   -> k_missing [label=" missing_item"];
+    k_kind   -> k_reply   [label=" iný kind\n alebo bez LLM"];
   }
 
   // ---------------------------------------------------------------- product_question
   subgraph cluster_product {
-    label="product_question (56)"; style="rounded"; color="#888888"; fontsize=14;
-    p_health [label="Health flag?\n(dávkovanie, alergia,\nlaktóza, lekár ...)"];
-    p_reply  [label="REPLY: no dosing advice,\nask a výživový poradca or doctor\n+ note for the CC agent", fillcolor="#c6e9c4"];
-    p_esc    [label="ESCALATE: no product\ncatalog, facts unverified", fillcolor="#f4c7c3"];
-    p_health -> p_reply [label=" yes"];
-    p_health -> p_esc   [label=" no"];
+    label="product_question (55)"; style="rounded"; color="#888888"; fontsize=14;
+    p_health [label="Zdravotný príznak?\n(dávkovanie, alergia,\nlaktóza, lekár ...)"];
+    p_reply  [label="ODPOVEĎ: žiadne rady k dávkovaniu,\nporaď sa s výživovým poradcom\nalebo lekárom\n(len šablóna, nikdy LLM)\n+ poznámka pre CC agenta", fillcolor="#c6e9c4"];
+    p_esc    [label="ESKALÁCIA: chýba katalóg\nproduktov, fakty neoverené", fillcolor="#f4c7c3"];
+    p_health -> p_reply [label=" áno"];
+    p_health -> p_esc   [label=" nie"];
   }
 
   // ---------------------------------------------------------------- order_status
   subgraph cluster_status {
     label="order_status (41)"; style="rounded"; color="#888888"; fontsize=14;
-    s_esc [label="ESCALATE: no order-status API\n(order numbers passed on)", fillcolor="#f4c7c3"];
+    s_esc [label="ESKALÁCIA: chýba API\nna stav objednávky\n(čísla objednávok sa odovzdajú)", fillcolor="#f4c7c3"];
   }
 
   // ---------------------------------------------------------------- general_faq
   subgraph cluster_faq {
     label="general_faq (35)"; style="rounded"; color="#888888"; fontsize=14;
-    f_llm   [label="LLM on?\nLLM picks a verified FAQ id\n(schema allows known ids only)"];
-    f_kw    [label="Keyword match:\nexactly one FAQ entry?"];
-    f_reply [label="REPLY: verified FAQ\nanswer, copied verbatim", fillcolor="#c6e9c4"];
-    f_esc   [label="ESCALATE: no verified\nFAQ answer", fillcolor="#f4c7c3"];
-    f_llm -> f_reply [label=" picked an id"];
-    f_llm -> f_esc   [label=" null (no match)"];
-    f_llm -> f_kw    [label=" LLM off\n or error"];
-    f_kw  -> f_reply [label=" yes"];
-    f_kw  -> f_esc   [label=" none or several"];
+    f_llm   [label="LLM zapnuté?\nLLM vyberie id overeného FAQ\n(schéma povolí len známe id)"];
+    f_kw    [label="Kľúčové slová:\npresne jedno FAQ?"];
+    f_reply [label="ODPOVEĎ: overená\nodpoveď z FAQ", fillcolor="#c6e9c4"];
+    f_esc   [label="ESKALÁCIA: žiadna overená\nodpoveď z FAQ", fillcolor="#f4c7c3"];
+    f_llm -> f_reply [label=" vybralo id"];
+    f_llm -> f_esc   [label=" null (nič nesedí)"];
+    f_llm -> f_kw    [label=" LLM vypnuté\n alebo chyba"];
+    f_kw  -> f_reply [label=" áno"];
+    f_kw  -> f_esc   [label=" žiadne alebo viac"];
   }
 
   // ---------------------------------------------------------------- other categories
   subgraph cluster_other {
     label="order_modification (24), non_customer (22)"; style="rounded"; color="#888888"; fontsize=14;
-    o_mod  [label="ESCALATE: no\nmodification API", fillcolor="#f4c7c3"];
-    o_kind [label="non_customer:\nspam or partnership?"];
-    o_esc  [label="ESCALATE: spam - no action /\npartnership - forward /\nunsure - forward\n(no customer reply)", fillcolor="#f4c7c3"];
-    o_kind -> o_esc;
+    o_mod     [label="ESKALÁCIA: chýba API\nna úpravu objednávky", fillcolor="#f4c7c3"];
+    o_kind    [label="non_customer:\nkind od LLM"];
+    o_archive [label="ARCHÍV: spam sa archivuje\nautomaticky, bez človeka\n(needs_human = False)", fillcolor="#fff2cc"];
+    o_esc     [label="ESKALÁCIA: postúpiť človeku\n(spam s číslom objednávky,\npartnership, sponsorship_or_event,\nother, bez LLM – nerozdelené)\nbez odpovede zákazníkovi", fillcolor="#f4c7c3"];
+    o_kind -> o_archive [label=" spam_or_scam bez\n čísla objednávky a\n bez právneho príznaku"];
+    o_kind -> o_esc     [label=" všetko\n ostatné"];
   }
 
   dispatch -> k_repeat [label=" complaint"];
@@ -125,34 +136,39 @@ digraph flows {
   dispatch -> p_health [label=" product_\n question"];
   dispatch -> s_esc    [label=" order_\n status"];
   dispatch -> f_llm    [label=" general_\n faq"];
-  dispatch -> r_ref    [label=" return_\n refund"];
+  dispatch -> r_gift   [label=" return_\n refund"];
   dispatch -> o_mod    [label=" order_\n modification"];
   dispatch -> o_kind   [label=" non_\n customer"];
 
   // Layout only: two rows of clusters, so the picture is not too wide to read.
-  {c_not c_odd} -> {p_health s_esc f_llm r_ref o_mod o_kind} [style=invis];
+  {c_not c_odd} -> {p_health s_esc f_llm r_gift o_mod o_kind} [style=invis];
 
   // ---------------------------------------------------------------- shared end
-  wrap [label="every green REPLY is wrapped by _reply():\n\"Ahoj,\" + calming phrase if angry + body\n+ health sentence if health flag (not on the health reply)\n+ \"Tím zákazníckej podpory\"",
+  gen  [label="telo odpovede (zelené bez „len šablóna“):\nLLM sformuluje telo len z vybraných faktov -> validator\n-> zamietnuté: 1 retry s dôvodmi -> znova zamietnuté: šablóna\nrules-only, --no-generate, nedostupné LLM: vždy šablóna\n\npoznámky pre CC agenta:\ntelo sľubuje kolegu -> „customer was told a colleague will follow up“\nfallback na šablónu -> skontrolovať nezodpovedané otázky",
         fillcolor="#c6e9c4", penwidth=2];
-  // Layout only: _reply() sits under the second row, without edges crossing the picture.
-  {f_reply f_esc o_esc r_faq p_reply s_esc} -> wrap [style=invis];
+  wrap [label="_reply() obalí každú zelenú ODPOVEĎ:\n„Ahoj,“ + upokojujúca veta pri hneve + telo\n+ zdravotná veta pri zdravotnom príznaku (nie pri zdravotnej odpovedi)\n+ „Tím zákazníckej podpory“",
+        fillcolor="#c6e9c4", penwidth=2];
+  gen -> wrap;
+  // Layout only: generation + _reply() sit under the second row, without edges crossing the picture.
+  {f_reply f_esc o_esc o_archive r_faq p_reply s_esc} -> gen [style=invis];
 
   // Single turn: asking the customer for data ends this run; the answer is a new email.
   c_ask -> start [style=dashed, constraint=false, color="#3c78d8", fontcolor="#3c78d8",
-                  label=" customer writes\n a new email"];
+                  label=" zákazník napíše\n nový e-mail"];
   c_nf  -> start [style=dashed, constraint=false, color="#3c78d8", fontcolor="#3c78d8",
-                  label=" customer writes\n a new email"];
+                  label=" zákazník napíše\n nový e-mail"];
 
   // ---------------------------------------------------------------- legend
   subgraph cluster_legend {
-    label="Legend"; style="rounded"; color="#888888"; fontsize=13;
+    label="Legenda"; style="rounded"; color="#888888"; fontsize=13;
     node [fontsize=11, width=2.2];
-    l_esc   [label="ESCALATE: system message\nfor a CC agent (reason, category,\norder no., [angry, health] marks)", fillcolor="#f4c7c3"];
-    l_reply [label="REPLY: customer reply\n(template or verified FAQ)", fillcolor="#c6e9c4"];
-    l_api   [label="call to the mock\norders API", fillcolor="#c9daf8"];
-    l_step  [label="step / check\n(edge label = what is checked)"];
-    l_turn  [label="dashed blue edge: single turn,\neach email is handled on its own;\nthe customer's answer is a new email", color="#3c78d8", style="rounded,dashed"];
-    l_esc -> l_reply -> l_api -> l_step -> l_turn [style=invis];
+    l_esc     [label="ESKALÁCIA: systémová správa\npre CC agenta (dôvod, kategória,\nč. objednávky, značky [angry, health])", fillcolor="#f4c7c3"];
+    l_reply   [label="ODPOVEĎ: odpoveď zákazníkovi\n(šablóna, overené FAQ alebo telo\nod LLM, ktoré prešlo validatorom)", fillcolor="#c6e9c4"];
+    l_archive [label="ARCHÍV: bez odpovede\na bez človeka", fillcolor="#fff2cc"];
+    l_api     [label="volanie mock\norders API", fillcolor="#c9daf8"];
+    l_step    [label="krok / kontrola\n(popis hrany = čo sa kontroluje)"];
+    l_turn    [label="prerušovaná modrá hrana: jedno kolo,\nkaždý e-mail sa spracuje samostatne;\nodpoveď zákazníka je nový e-mail", color="#3c78d8", style="rounded,dashed"];
+    l_ai      [label="CC agent vidí aj dôvod klasifikátora (LLM) ako AI poznámku", shape=plaintext, style=""];
+    l_esc -> l_reply -> l_archive -> l_api -> l_step -> l_turn -> l_ai [style=invis];
   }
 }
