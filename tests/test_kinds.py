@@ -6,8 +6,9 @@ from pydantic import ValidationError
 import chatbot
 import src.responder as responder
 from src.classifier import Classified
+from src.config import Settings
 from src.guardrails import Flags
-from src.responder import respond
+from src.responder import RETURN_ADDRESS, TEMPLATES, respond
 from src.schemas import Classification
 from src.taxonomy import Category
 
@@ -93,6 +94,46 @@ def test_spam_with_legal_flag_in_handler():
     result = responder._non_customer(Category.NON_CUSTOMER, flags, "spam_or_scam")
     assert result.reason == "possible spam - forward to a human"
     assert result.needs_human is True
+
+
+@pytest.mark.parametrize("email_id, order", [(13, "59643"), (94, "86235")])  # 94: missing AND damaged
+def test_missing_item_goes_to_colleague(monkeypatch, email, subject, email_id, order):
+    force(monkeypatch, Category.COMPLAINT, "missing_item")
+    result = respond(subject(email_id), email(email_id), use_llm=False)
+    assert result.kind == "customer_reply"
+    assert TEMPLATES["missing_item_order"].format(order=order) in result.text
+    assert RETURN_ADDRESS not in result.text and "Reklamácia" not in result.text
+    assert result.agent_note == "missing item - check the shipment"
+    assert result.reply_source == "template"
+
+
+def test_missing_item_without_order_number(monkeypatch):
+    force(monkeypatch, Category.COMPLAINT, "missing_item")
+    result = respond("Chýba produkt", "V balíku mi chýba jeden proteín.", use_llm=False)
+    assert TEMPLATES["missing_item"] in result.text
+    assert "objednávky" not in result.text
+
+
+def test_missing_item_is_never_generated(monkeypatch, email, subject):
+    force(monkeypatch, Category.COMPLAINT, "missing_item")
+    monkeypatch.setattr(responder, "settings", Settings(LLM_BASE_URL="http://fake", LLM_MODEL="fake"))
+
+    def no_generation(*args):
+        raise AssertionError("generate_body must not be called for missing_item")
+
+    monkeypatch.setattr(responder, "generate_body", no_generation)
+    result = respond(subject(13), email(13))
+    assert result.reply_source == "template"
+    assert TEMPLATES["missing_item_order"].format(order="59643") in result.text
+
+
+@pytest.mark.parametrize("kind", ["damaged", None])  # None = rules-only
+def test_other_complaints_keep_the_complaint_flow(monkeypatch, email, subject, kind):
+    force(monkeypatch, Category.COMPLAINT, kind)
+    result = respond(subject(24), email(24), use_llm=False)
+    assert result.kind == "customer_reply"
+    assert RETURN_ADDRESS in result.text and "„Reklamácia“" in result.text and "45728" in result.text
+    assert result.agent_note is None
 
 
 def test_chatbot_prints_system_message_for_archived_spam(monkeypatch, email, subject):

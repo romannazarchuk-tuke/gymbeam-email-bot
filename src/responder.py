@@ -51,6 +51,12 @@ TEMPLATES: dict[str, str] = {
         "Mrzí ma, že s tovarom nie je všetko v poriadku. Reklamáciu vybavíš takto: tovar pošli na adresu "
         + RETURN_ADDRESS + " a na balík napíš „Reklamácia“ a {order}."
     ),
+    # Nothing to send back, so no address and no "Reklamácia". "nás": the reply is signed by the team.
+    "missing_item": "Mrzí nás, že ti v balíku niečo chýba. Kolega skontroluje tvoju zásielku a ozve sa ti.",
+    "missing_item_order": (
+        "Mrzí nás, že ti v balíku z objednávky {order} niečo chýba. "
+        "Kolega skontroluje tvoju zásielku a ozve sa ti."
+    ),
     "health_reply": (
         "K dávkovaniu doplnkov výživy ti radiť nevieme. S tvojou otázkou ti najlepšie pomôže "
         "výživový poradca alebo lekár. Tvoju otázku sme zároveň odovzdali kolegovi."
@@ -58,6 +64,7 @@ TEMPLATES: dict[str, str] = {
 }
 
 HEALTH_NOTE = "health question, escalated"
+MISSING_ITEM_NOTE = "missing item - check the shipment"
 COLLEAGUE_NOTE = "customer was told a colleague will follow up"
 # A generated body that mentions a colleague ("kolega", "kolegovi") is a promise: the agent must get it.
 _COLLEAGUE_RE = re.compile(r"\bkoleg")
@@ -264,9 +271,17 @@ def _return_refund(category: Category, flags: Flags, normalized: str, gen_email:
     return _reply(category=category, reason=reason, flags=flags, **reply)
 
 
-def _complaint(category: Category, flags: Flags, normalized: str, gen_email: str | None) -> BotResult:
+def _complaint(
+    category: Category, flags: Flags, normalized: str, gen_email: str | None, kind: str | None
+) -> BotResult:
     if _REPEAT_RE.search(normalized):
         return _agent("repeat complaint", category, flags)
+    if kind == "missing_item":  # template only: a colleague checks the shipment
+        if len(flags.order_numbers) == 1:
+            body = TEMPLATES["missing_item_order"].format(order=flags.order_numbers[0])
+        else:
+            body = TEMPLATES["missing_item"]
+        return _reply([body], category, "missing item", flags, agent_note=MISSING_ITEM_NOTE)
     body = [TEMPLATES["complaint_instructions"].format(order=_order_ref(flags))]
     reply = _body(body, "complaint", [], flags, gen_email)
     return _reply(category=category, reason="complaint instructions", flags=flags, **reply)
@@ -320,7 +335,7 @@ def respond(subject: str, text: str, use_llm: bool = True, generate: bool = True
     if category is Category.RETURN_REFUND:
         return _return_refund(category, flags, normalized, gen_email)
     if category is Category.COMPLAINT:
-        return _complaint(category, flags, normalized, gen_email)
+        return _complaint(category, flags, normalized, gen_email, classified.kind)
     if category is Category.PRODUCT_QUESTION:
         if flags.health:
             reply = _body([TEMPLATES["health_reply"]], "health", [], flags, gen_email)
