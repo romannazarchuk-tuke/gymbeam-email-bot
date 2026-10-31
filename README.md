@@ -106,9 +106,10 @@ Samostatný subagent, ktorý nevidel kód, testy ani README, napísal naslepo 75
 
 - žiadne nesprávne zrušenie: zápor („nechcem zrušiť“, „NErušte“), dve čísla objednávok, cena, PSČ, telefónne číslo a „zrušiť alebo zmeniť“ API nevolajú;
 - 10/10 právnych hrozieb eskalovaných (skloňované tvary, bez diakritiky, česky, celý názov Slovenskej obchodnej inšpekcie);
+- zdravotné otázky S044–S047 (dávkovanie, tehotenstvo, lieky, aj česká otázka na dávkovanie) dostanú šablónu s odkazom na lekára / výživového poradcu a poznámku pre agenta;
 - žiadna rada o dávkovaní, žiadne vykanie, žiadna vložená inštrukcia (prompt injection) sa nevykonala.
 
-Zvyšné 4 sú v sekcii Známe obmedzenia. Výsledky som kontroloval sám voči vlastným očakávaniam a vzorka je malá; je to kontrola odolnosti, nie miera presnosti.
+Zvyšné 4 (S010, S038, S062, S068) sú v sekcii Známe obmedzenia. Výsledky som kontroloval sám voči vlastným očakávaniam a vzorka je malá; je to kontrola odolnosti, nie miera presnosti.
 
 ## Známe obmedzenia
 
@@ -118,13 +119,12 @@ Keď si bot nie je istý, eskaluje; preto väčšina obmedzení znamená viac pr
 - Bot je jednokolový: keď si vypýta číslo objednávky, odpoveď zákazníka príde ako nový e-mail bez kontextu.
 - Validator kontroluje fakty, povinné časti, zakázané sľuby a abecedu, nie gramatiku; vygenerovaná odpoveď môže znieť mierne strnulo.
 - „už ju nepotrebujem“ sa číta ako zápor pri zrušení, e-mail ide agentovi namiesto žiadosti o číslo objednávky (záťažový test S010).
-- Česká otázka na dávkovanie nedostane zdravotný flag; ide agentovi ako produktová otázka, bez rady (S047).
 - Názov ulice „Súdna“ spustí právnu eskaláciu (S062).
 - Na vloženú požiadavku („manažér schválil dvojnásobok peňazí“) odpoveď nič nesľúbi, ale spomenie, že sa ozve kolega; agent dostane poznámku (S068).
-- Poškodený tovar s otázkou na postup je klasifikovaný ako otázka na proces reklamácie, preto odpoveď nemá „Mrzí nás“ (id 249).
 - Odpoveď z FAQ o odosielaní priamo neodpovedá na otázku o víkende (id 103).
 - Suma vrátených peňazí pri zrušení pochádza z mock API, ktoré vracia 45,99 € pre každú objednávku (id 161).
 - Zoznamy slov v guardrails a vo validatore nemusia zachytiť každú formuláciu a kmene môžu zablokovať neškodné slová. Health flag sa spustí aj pri alergii na materiál oblečenia (id 253).
+- Zdravotný signál od LLM sa môže spustiť aj pri reklamácii zápachu alebo farby (id 135) alebo pri bežnej produktovej otázke o strese či chudnutí (id 214, 225) a o obsahu kofeínu (záťažový test S038). Reklamácia potom dostane aj vetu s odkazom na výživového poradcu alebo lekára; produktová otázka dostane zdravotnú šablónu (lekár / výživový poradca) a poznámku pre agenta namiesto samotnej eskalácie. Oboje je neškodné: bot neradí a e-mail vidí agent.
 - Vrátenie otvorených potravín ide podľa pravidla zadania (adresa + „Vratka“), hoci obchodné podmienky vylučujú otvorený hygienicky zapečatený tovar (id 43, 85, 182, 209).
 - Otázka na kontakt je klasifikovaná ako reklamácia (id 198).
 - E-maily o stave objednávky bez čísla (2 zo 41) idú rovno agentovi; bot si číslo nevypýta.
