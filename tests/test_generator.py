@@ -63,7 +63,7 @@ def force_category(monkeypatch, category: Category):
 
 
 def complaint(email_text: str):
-    return generate_body(email_text, "complaint", [], [ORDER], False, COMPLAINT_TEMPLATE)
+    return generate_body(email_text, "complaint", [], [ORDER], None, COMPLAINT_TEMPLATE)
 
 
 # --- generate_body -----------------------------------------------------------
@@ -186,7 +186,18 @@ def test_angry_customer_gets_calming_phrase_from_code(monkeypatch, fake_llm, llm
     result = respond("", f"PRIŠLO MI LEN JEDNO BALENIE BCAA!!! OBJEDNÁVKA {ORDER}")
     assert result.reply_source == "generated"
     assert result.text.split("\n\n")[:3] == [TEMPLATES["greeting"], TEMPLATES["calming"], GOOD_COMPLAINT]
-    assert generator.UPSET in fake.calls[0][0]
+    system = fake.calls[0][0]
+    assert f"The reply already starts with: '{TEMPLATES['calming']}'." in system
+    assert "Do not add any more empathy or apology." in system
+
+
+def test_calm_customer_prompt_has_no_calming_phrase(monkeypatch, fake_llm, llm_on, email, subject):
+    fake = fake_llm(GOOD_COMPLAINT)
+    force_category(monkeypatch, Category.COMPLAINT)
+    respond(subject(13), email(13))
+    system = fake.calls[0][0]
+    assert generator.CALM in system
+    assert TEMPLATES["calming"] not in system and "empathy" not in system
 
 
 @pytest.mark.parametrize("use_llm, generate", [(False, True), (True, False)])

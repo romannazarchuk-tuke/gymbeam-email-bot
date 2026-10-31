@@ -47,7 +47,11 @@ SYSTEM_PROMPT = (
     "Required information (what the customer must be told; rephrase it):\n{template}\n"
     "Extra facts:\n{facts}"
 )
-UPSET = "The customer is upset: be understanding and brief."
+# {calming} is the exact phrase responder._reply() puts before the body.
+UPSET = (
+    "The customer is upset. The reply already starts with: '{calming}'. "
+    "Do not add any more empathy or apology."
+)
 CALM = "The customer is calm."
 RETRY_FEEDBACK = "\n\nYour previous body was rejected for these reasons: {reasons}. Write a new body that fixes them."
 MAX_GENERATIONS = 2  # the first try + one retry with the validator's reasons
@@ -70,12 +74,13 @@ def generate_body(
     action: str,
     facts: list[str],
     order_numbers: list[str],
-    angry: bool,
+    calming: str | None,
     template: str,
 ) -> GenResult:
-    """template is shown to the LLM only; validate_body gets exactly the facts."""
+    """template is shown to the LLM only; validate_body gets exactly the facts.
+    calming: the phrase the code adds before the body (angry customer), or None."""
     system = SYSTEM_PROMPT.format(
-        mood=UPSET if angry else CALM,
+        mood=UPSET.format(calming=calming) if calming else CALM,
         action=action,
         orders=", ".join(order_numbers) or "-",
         template=template,
