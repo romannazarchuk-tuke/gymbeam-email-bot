@@ -206,6 +206,19 @@ def test_return_instructions(bot):
     assert "„Vratka“" in result.text and "71863" in result.text
 
 
+def test_return_form_question_gets_the_form_answer(email, subject):
+    # 263: "musím vyplniť nejaký formulár?" - the entry no longer repeats the address, so it is not skipped
+    result = respond(subject(263), email(263), use_llm=False, category=Category.RETURN_REFUND)
+    assert result.reason == "return instructions + faq return_form_and_reason"
+    assert load_faq()["return_form_and_reason"].answer_sk in result.text
+    assert result.text.count(RETURN_ADDRESS) == 1
+
+
+def test_no_faq_entry_repeats_the_return_address():
+    assert all(RETURN_ADDRESS not in entry.answer_sk for entry in load_faq().values())
+    assert "return_how" not in load_faq()
+
+
 def test_gift_return_goes_to_agent(bot):
     result = bot(69)  # "potrebujem vrátiť darčekový balíček"
     assert result.kind == "agent_message"

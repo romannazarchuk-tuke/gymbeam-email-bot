@@ -38,23 +38,14 @@
   checked_on: "2026-10-30"
   verified: true
 
-# Answers emails 7, 35, 85, 185, 191.
-- id: return_how
-  topic: returns
-  keywords: ["ako vratit", "ako mozem vratit", "kam poslat", "kam mam poslat", "ako postupovat", "navod", "ako to mam spravit", "da sa vratit"]
-  answer_sk: >-
-    Tovar pošli na adresu E-shop, Hlavná 1, 040 01 Košice a na balík napíš „Vratka“ a číslo objednávky.
-  source_url: assignment PDF (project, rule for returns and complaints)
-  checked_on: "2026-10-30"
-  verified: true
+# "How do I return goods" has no entry: the return template already gives the address and "Vratka".
 
-# Answers emails 146, 205, 263. First sentence: terms IX.6 and IX.7; second sentence: assignment PDF (same as return_how).
+# Answers emails 146, 205, 263. Terms IX.6 and IX.7. No address here: the return template already gives it.
 - id: return_form_and_reason
   topic: returns
   keywords: ["formular", "dovod"]
   answer_sk: >-
     Formulár na odstúpenie od zmluvy použiť môžeš, ale nie je to podmienka, a dôvod vrátenia uvádzať nemusíš.
-    Tovar pošli na adresu E-shop, Hlavná 1, 040 01 Košice a na balík napíš „Vratka“ a číslo objednávky.
   source_url: https://eshop.example/content/obchodne-podmienky
   checked_on: "2026-10-30"
   verified: true
