@@ -65,8 +65,9 @@ TEMPLATES: dict[str, str] = {
         "Kolega skontroluje tvoju zásielku a ozve sa ti."
     ),
     "health_reply": (
-        "Na otázky o zdraví, ako sú alergie alebo dávkovanie, ti nevieme poradiť. "
-        "S tým ti najlepšie pomôže lekár, pri výžive a doplnkoch aj výživový poradca."
+        "Pri zdravotných otázkach ti nevieme poradiť. "
+        "S tým ti najlepšie pomôže lekár, pri výžive a doplnkoch aj výživový poradca. "
+        "Tvoju správu si pozrie aj náš kolega."
     ),
 }
 
