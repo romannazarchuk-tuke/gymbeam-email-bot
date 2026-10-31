@@ -9,6 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from src.config import settings
 from src.llm import chat_json, wrap_untrusted
 from src.reply_validator import validate_body
 
@@ -84,7 +85,9 @@ def generate_body(
     last_rejected: str | None = None
     for attempt in range(1, MAX_GENERATIONS + 1):
         prompt = system + (RETRY_FEEDBACK.format(reasons=", ".join(reasons)) if reasons else "")
-        result = chat_json(prompt, wrap_untrusted(email_text), GeneratedBody)
+        result = chat_json(
+            prompt, wrap_untrusted(email_text), GeneratedBody, model=settings.generation_model
+        )
         if result.data is None:
             return GenResult(
                 used="template", reasons=[*reasons, f"llm_error: {result.error}"], attempts=attempt,

@@ -57,8 +57,9 @@ def extract_json(reply: str) -> dict:
 
 
 def chat_json(
-    system: str, user: str, schema: type[BaseModel], max_attempts: int = 3
+    system: str, user: str, schema: type[BaseModel], max_attempts: int = 3, model: str | None = None
 ) -> LLMResult:
+    """model None = settings.LLM_MODEL."""
     if not settings.llm_enabled:
         return LLMResult(error="llm_unavailable: not_configured")
 
@@ -72,7 +73,7 @@ def chat_json(
     for attempt in range(1, max_attempts + 1):
         try:
             response = _client().chat.completions.create(
-                model=settings.LLM_MODEL,
+                model=model or settings.LLM_MODEL,
                 messages=messages,
                 temperature=0,
             )

@@ -32,9 +32,11 @@ class FakeLLM:
     def __init__(self, *replies: str | LLMResult):
         self.replies = list(replies)
         self.calls: list[tuple[str, str]] = []
+        self.models: list[str | None] = []
 
-    def __call__(self, system, user, schema, *args):
+    def __call__(self, system, user, schema, *args, model=None):
         self.calls.append((system, user))
+        self.models.append(model)
         reply = self.replies.pop(0)
         if isinstance(reply, LLMResult):
             return reply
@@ -73,6 +75,18 @@ def test_good_body_is_generated(fake_llm, email):
     system, user = fake.calls[0]
     assert COMPLAINT_TEMPLATE in system
     assert user.startswith("<email>") and email(13) in user
+
+
+@pytest.mark.parametrize(
+    "generation_model, expected", [("", "classify-model"), ("gen-model", "gen-model")]
+)
+def test_generation_model_setting(monkeypatch, fake_llm, email, generation_model, expected):
+    monkeypatch.setattr(
+        generator, "settings", Settings(LLM_MODEL="classify-model", LLM_GENERATION_MODEL=generation_model)
+    )
+    fake = fake_llm(GOOD_COMPLAINT)
+    complaint(email(13))
+    assert fake.models == [expected]
 
 
 def test_bad_then_good_retries_with_reasons(fake_llm, email):

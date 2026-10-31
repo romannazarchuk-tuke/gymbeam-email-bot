@@ -16,6 +16,7 @@ class Settings(BaseModel):
     LLM_BASE_URL: str = ""
     LLM_API_KEY: str = ""
     LLM_MODEL: str = ""
+    LLM_GENERATION_MODEL: str = ""  # reply generation only; empty = LLM_MODEL
     LLM_REQUEST_DELAY_SECONDS: float = 0
     ORDERS_API_URL: str = ""
     ORDERS_API_KEY: str = ""
@@ -24,6 +25,10 @@ class Settings(BaseModel):
     def llm_enabled(self) -> bool:
         # The API key is optional: local servers (e.g. Ollama) don't need one.
         return bool(self.LLM_BASE_URL and self.LLM_MODEL)
+
+    @property
+    def generation_model(self) -> str:
+        return self.LLM_GENERATION_MODEL or self.LLM_MODEL
 
     @property
     def orders_api_enabled(self) -> bool:
