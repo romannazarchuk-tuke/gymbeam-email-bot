@@ -22,7 +22,7 @@ E-mail prejde cez `src/extract.py` (čísla objednávok), `src/guardrails.py` (l
 
 - **Pravidlá zadania sú v kóde, nie v prompte:** právne slová (súd, právnik, SOI, ochrana spotrebiteľa, všetky tvary, s diakritikou aj bez) sa kontrolujú ako prvé a bot neodpovedá; nahnevaný zákazník dostane upokojujúcu vetu; odpoveď je v tykaní; pri zdravotnej otázke bot neradí o dávkovaní a odkáže na výživového poradcu alebo lekára; vrátenie a reklamácia dostanú adresu E-shop, Hlavná 1, 040 01 Košice a „Vratka“ / „Reklamácia“ + číslo objednávky; zrušenie ide cez API.
 - Upokojujúca veta nasleduje hneď po pozdrave „Ahoj,“. Je to môj výklad pokynu „začni odpoveď upokojujúcou frázou“.
-- Jediné výnimky z pokynov na vrátenie a reklamáciu sú chýbajúci tovar (nie je čo poslať späť) a vrátenie darčeka (darčekové položky sa podľa e-shop nevracajú); oba prípady idú človeku.
+- Jediné výnimky z pokynov na vrátenie a reklamáciu sú chýbajúci tovar (nie je čo poslať späť) a vrátenie darčeka (e-shop vylučuje z vrátenia „darčekové položky“, ale nie je jasné, či sa to týka kúpeného darčekového balíčka); oba prípady idú človeku.
 - **Kontrola pred zrušením.** Zrušenie je jediný vedľajší účinok. API sa zavolá, iba ak platí všetko: kategória `order_cancellation`, presne jedno číslo označené ako objednávka („obj.“, „objednávka“, „č.“, …), žiadne slová zmeny (`zmen*`, `uprav*`, `adres*`), výslovné slovo zrušenia (`zruš*`, `storn*`) a žiadny zápor pri ňom („nerušte“, „nechcem zrušiť“). Samotný LLM label nikdy objednávku nezruší.
 - **Kind od LLM** spresní akciu v rámci kategórie: spam sa archivuje, partnerstvo ide človeku, chýbajúci tovar dostane šablónu „kolega skontroluje zásielku“.
 - **Overené FAQ:** `src/faq.yaml`, každý záznam má zdrojovú URL a dátum overenia; načítajú sa iba záznamy s `verified: true` (8).
@@ -36,7 +36,7 @@ Projekt som vyvíjal s pomocou AI asistenta na programovanie; kategórie, návrh
 
 1. **Hľadanie tém pomocou AI.** `discover_categories.py` pošle všetkých 274 e-mailov do LLM v jednej požiadavke a pýta si typy požiadaviek s definíciami, príkladmi id a približnými počtami (`data/discovered_topics.json`). Model navrhol 7 tém a 9 e-mailov nezaradil; všetkých 9 je spam alebo phishing.
 2. **Moja revízia.** Témy som prešiel a zafixoval 8 kategórií v `src/taxonomy.py` s jednoriadkovými definíciami a pravidlami pre e-maily s dvoma zámermi. Navrhnutú tému `order_cancellation_modification` som rozdelil (zrušenie má API, zmena nie) a pridal `non_customer` pre spam a ponuky partnerstva.
-3. **Klasifikácia.** `categorize.py` označí každý e-mail LLM klasifikátorom (prompt `classify-v2`): e-mail je zabalený v `<email>…</email>`, odpoveď je JSON validovaný Pydantic schémou, pri chybe sa model opýta znova s popisom chyby (najviac 3 pokusy). Bez LLM sa použijú kľúčové slová; keď si nie sú isté, e-mail nedostane kategóriu a ide agentovi.
+3. **Klasifikácia.** `categorize.py` označí každý e-mail LLM klasifikátorom: e-mail je zabalený v `<email>…</email>`, odpoveď je JSON validovaný Pydantic schémou, pri chybe sa model opýta znova s popisom chyby (najviac 3 pokusy). Bez LLM sa použijú kľúčové slová; keď si nie sú isté, e-mail nedostane kategóriu a ide agentovi.
 
 `emails_categorized.csv` obsahuje `id`, `subject`, `email_text`, `category`, `kind`, `category_reason`, `detected_language`, `order_numbers`, `legal_flag`, `angry_flag`, `health_flag` a `classified_by`.
 
@@ -69,7 +69,7 @@ Kategórie som zvolil podľa toho, čo bot s e-mailom **urobí**, nielen podľa 
 | 68 | zrušenie objednávky, ktorú urobil kamarát | Bez čísla si ho bot vypýta. Nevie overiť, komu objednávka patrí. |
 | 129 | „Objednávka pre právnickú osobu“ | „právnická osoba“ nie je právnik: legal regex hľadá `pravnik*`, nie `pravn*`. |
 | 1 | „UŽ TÝŽDEŇ ČAKÁM NA OBJEDNÁVKU 68247!“ | Nahnevaný, ale stav objednávky → iba agent, správa označená `[angry]`. |
-| 69 | vrátenie darčekového balíčka | Darčekové položky sa podľa e-shop nevracajú; rozhodne človek. |
+| 69 | vrátenie darčekového balíčka | e-shop vylučuje z vrátenia „darčekové položky“; nie je jasné, či sa to týka kúpeného balíčka, preto rozhodne človek. |
 | 233 | „Už 4 dni žiadna zmena v stave“ | Pravidlá vidia „zmena“ a povedia `order_modification` (jediný nesprávny rules label na gold sete); LLM správne `order_status`. |
 | 21, 208, 268 | „10000 návštevníkov“, „50000 EUR“, „15000 followerov“ | Päťmiestne čísla, ktoré nie sú objednávky; číslo s jednotkou alebo sumou sa preskočí. |
 | — | stĺpec `language` | Vždy `sk`, aj pri anglickom a nemeckom spame; LLM rozpoznal iný jazyk pri 7 e-mailoch. Bot odpovedá vždy po slovensky. |
@@ -78,7 +78,7 @@ Kategórie som zvolil podľa toho, čo bot s e-mailom **urobí**, nielen podľa 
 
 **Kategorizácia.** Všetkých 274 e-mailov označil LLM, žiadny nezostal bez kategórie. `data/gold_labels.csv` obsahuje 40 náhodne vybraných e-mailov, ktoré som označil ručne skôr, ako existoval výstup modelu.
 
-| | LLM (`classify-v2`) | rules-only |
+| | LLM | rules-only |
 |---|---:|---:|
 | gold: rovnaká kategória ako moja | 40 | 32 |
 | gold: iná kategória | 0 | 1 (id 233) |
@@ -87,7 +87,7 @@ Kategórie som zvolil podľa toho, čo bot s e-mailom **urobí**, nielen podľa 
 
 LLM: 40/40, 95 % Wilsonov interval 91,2 %–100 %. Vzorka je malá a označil som ju sám, takže výsledok ukazuje, že LLM sa drží taxonómie, nie presnosť na nových e-mailoch. Rules-only som ladil na tom istom datasete; tam, kde rozhodne, sa zhoduje s LLM na 193 z 201 e-mailov a jeho chyby sú väčšinou „bez kategórie“, teda eskalácia.
 
-**Evaluácia odpovedí** (`data/reply_eval.csv`, prompt `reply-gen-v9`, model `gemini-3.5-flash-lite`): 115 odpovedí pre zákazníka.
+**Evaluácia odpovedí** (`data/reply_eval.csv`, model `gemini-3.5-flash-lite`): 115 odpovedí pre zákazníka. Prompt na formulovanie som upravoval podľa merania: model napríklad sľuboval termíny („čoskoro“), preto som ich zakázal v prompte aj vo validatore.
 
 - 25 šablón zámerne, LLM sa nevolá: 19 zdravotných otázok, 5 chýbajúci tovar, 1 žiadosť o číslo objednávky.
 - 90 odpovedí cez LLM: 85 schválil validator na prvý pokus, 4 po druhom pokuse (id 12, 102, 117, 227), 1 sa vrátila k šablóne (id 33). Zákazník dostane 89 vygenerovaných odpovedí a 26 šablón.
@@ -146,7 +146,7 @@ python chatbot.py --no-generate     # LLM iba klasifikuje, telá odpovedí sú �
 pytest -q                           # bez siete, bez LLM
 ```
 
-Bez `LLM_BASE_URL` a `LLM_MODEL` beží chatbot v rules-only režime. Zrušenie potrebuje `ORDERS_API_URL` a `ORDERS_API_KEY`, inak sa žiadosť o zrušenie eskaluje. S LLM: `python discover_categories.py`, `python categorize.py`, `python evaluate_replies.py` (prepínače v Prílohe).
+Bez `LLM_BASE_URL` a `LLM_MODEL` beží chatbot v rules-only režime. Zrušenie potrebuje `ORDERS_API_URL` a `ORDERS_API_KEY`, inak sa žiadosť o zrušenie eskaluje. S LLM: `python discover_categories.py`, `python categorize.py`, `python evaluate_replies.py`.
 
 Diagramy (Graphviz):
 
@@ -178,27 +178,8 @@ tests/       pytest: extrakcia, guardrails, FAQ, orders API, generovanie, valida
 - 69743 vracia `ORDER_NOT_CANCELLABLE` s `pending_payment`, hoci zadanie ju uvádza ako zrušiteľnú; bot to berie ako neočakávaný stav a eskaluje.
 - Každý úspech má `refund_amount` 45.99; odpoveď uvádza sumu z API, okrem `pending_payment` (nič nebolo zaplatené). Timeout, 5xx alebo neočakávané telo → agent; POST na zrušenie sa automaticky neopakuje.
 
-**História ladenia promptu na formulovanie odpovedí:**
-
-| prompt | vygenerované | návrat k šablóne | dôvody zamietnutia | priemer pokusov |
-|---|---:|---:|---:|---:|
-| v4 | 102 zo 109 | 7 | 43 (z toho 33 časových sľubov) | 1,30 |
-| v5 | 109 zo 109 | 0 | 4 | 1,03 |
-| v9 (zdravie iba šablóna) | 90 z 90 | 0 | 5 | 1,04 |
-| v9 + pravidlo pre odmietnutia (aktuálne) | 89 z 90 | 1 | 7 | 1,06 |
-
-v5 a v9 sú prepočítané z verzií `data/reply_eval.csv` v commitoch `e0fda87` a `28b6abe`; v4 nebol commitnutý, čísla som zapísal z výstupu skriptu. Rozdiel v4 → v5 spôsobil zákaz časových sľubov. Zdravotné odpovede som vo v9 nechal iba ako šablónu, lebo každá úprava promptu (v6–v8) priniesla nové zlyhanie. Po v9 som pridal pravidlo pre nekryté odmietnutia: id 33 („nevieme pomôcť“) ho porušilo v oboch pokusoch, preto teraz dostane šablónu. Gold set vznikol v commite `b262f9d` pred prvým behom modelu v `7fc2df0`.
-
 **Počet volaní LLM na e-mail:** právne slová 0; eskalácia, zdravotná odpoveď, chýbajúci tovar 1 (klasifikácia); vrátenie, reklamácia, zrušenie 2 (+ formulácia); FAQ 3 (+ výber FAQ). Zamietnuté telo pridá jedno volanie.
 
-**Poskytovateľ.** Vyvíjal som na bezplatnej úrovni Google Gemini API (`gemini-3.5-flash-lite`, limity v AI Studio 2026-10-30: 15 požiadaviek za minútu, 500 za deň), preto existuje `LLM_REQUEST_DELAY_SECONDS` a skripty sa zastavia po 3 chybách `llm_unavailable` za sebou bez prepísania výstupu. Finálne behy bežali na platenej úrovni. Kód neobsahuje nič špecifické pre Gemini; funguje akýkoľvek OpenAI-kompatibilný endpoint. `LLM_GENERATION_MODEL` môže nasmerovať formulovanie na iný model.
+**Poskytovateľ.** Vyvíjal som na bezplatnej úrovni Google Gemini API (`gemini-3.5-flash-lite`, limity v AI Studio 2026-10-30: 15 požiadaviek za minútu, 500 za deň). Pauzu medzi volaniami som preto nastavil na 5 sekúnd (`LLM_REQUEST_DELAY_SECONDS=5`, najviac 12 požiadaviek za minútu, pod limitom 15); je to obmedzenie bezplatnej úrovne, nie kódu (predvolená hodnota je 0). Skripty sa zastavia po 3 chybách `llm_unavailable` za sebou bez prepísania výstupu. Finálne behy bežali na platenej úrovni. Kód neobsahuje nič špecifické pre Gemini; funguje akýkoľvek OpenAI-kompatibilný endpoint. `LLM_GENERATION_MODEL` môže nasmerovať formulovanie na iný model.
 
-**Prepínače `evaluate_replies.py`:**
-
-```
-python evaluate_replies.py                 # úplný beh -> data/reply_eval.new.csv, ak data/reply_eval.csv existuje
-python evaluate_replies.py --overwrite     # úplný beh smie prepísať data/reply_eval.csv
-python evaluate_replies.py --limit 10      # iba 10 odpovedí -> data/reply_eval.limit.csv
-python evaluate_replies.py --revalidate    # bez LLM: aktuálny validator nad uloženými telami
-python evaluate_replies.py --ids 33,31     # znova vygeneruje iba tieto riadky, ručná kontrola ostane
-```
+**Prepínače skriptov:** `python evaluate_replies.py --help` (podobne `categorize.py` a `chatbot.py`).
