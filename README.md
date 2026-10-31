@@ -8,11 +8,11 @@ Výstupy podľa zadania: `emails_categorized.csv`, `analysis.ipynb`, `flow_diagr
 
 | čo sa stane s e-mailom | e-maily | podiel |
 |---|---:|---:|
-| **bot vybaví sám**: odpoveď bez poznámky pre agenta (81) + automaticky archivovaný spam (10) | **91** | 33,2 % |
-| odpoveď zákazníkovi **a** poznámka pre CC agenta (19 zdravotných otázok, 10 „kolega sa ozve“, 5 chýbajúci tovar) | **34** | 12,4 % |
-| iba CC agent | **149** | 54,4 % |
+| **bot vybaví sám**: odpoveď bez poznámky pre agenta (82) + automaticky archivovaný spam (10) | **92** | 33,6 % |
+| odpoveď zákazníkovi **a** poznámka pre CC agenta (19 zdravotných otázok, 11 „kolega sa ozve“, 5 chýbajúci tovar) | **35** | 12,8 % |
+| iba CC agent | **147** | 53,6 % |
 
-Posledná skupina existuje, lebo bot odpovedá iba z overených faktov: chýba API na stav objednávky (41) a na zmenu objednávky (24), chýba produktový katalóg (36), otázka nemá overenú odpoveď v FAQ (27), ponuky partnerstva a sponzoringu patria človeku (12) a právne slová sa podľa zadania vždy eskalujú (2); zvyšných 7 zastavili kontroly pred zrušením, opakovaná reklamácia alebo vrátenie darčeka.
+Posledná skupina existuje, lebo bot odpovedá iba z overených faktov: chýba API na stav objednávky (41) a na zmenu objednávky (23), chýba produktový katalóg (36), otázka nemá overenú odpoveď v FAQ (26), ponuky partnerstva a sponzoringu patria človeku (12) a právne slová sa podľa zadania vždy eskalujú (2); zvyšných 7 zastavili kontroly pred zrušením, opakovaná reklamácia alebo vrátenie darčeka.
 
 Čísla pochádzajú z `emails_categorized.csv` a `data/reply_eval.csv`; rovnakú tabuľku počíta `analysis.ipynb` (Zhrnutie).
 
@@ -20,14 +20,14 @@ Posledná skupina existuje, lebo bot odpovedá iba z overených faktov: chýba A
 
 E-mail prejde cez `src/extract.py` (čísla objednávok), `src/guardrails.py` (legal, angry, health flagy, regex bez LLM), `src/classifier.py` (kategória a kind) a `src/responder.py` (handler podľa kategórie).
 
-- **Pravidlá zadania sú v kóde, nie v prompte:** právne slová (súd, právnik, SOI, ochrana spotrebiteľa, všetky tvary, s diakritikou aj bez) sa kontrolujú ako prvé a bot neodpovedá; nahnevaný zákazník dostane upokojujúcu vetu; odpoveď je v tykaní; pri zdravotnej otázke bot neradí o dávkovaní a odkáže na výživového poradcu alebo lekára; vrátenie a reklamácia dostanú adresu E-shop, Hlavná 1, 040 01 Košice a „Vratka“ / „Reklamácia“ + číslo objednávky; zrušenie ide cez API.
+- **Pravidlá zadania sú v kóde, nie v prompte:** právne slová (súd, právnik, SOI, ochrana spotrebiteľa, všetky tvary, s diakritikou aj bez) sa kontrolujú ako prvé a bot neodpovedá; nahnevaný zákazník dostane upokojujúcu vetu (hnev rozpozná regex — veľké písmená, `!!`, slová hnevu — alebo LLM klasifikátor; stačí jeden zdroj); odpoveď je v tykaní; pri zdravotnej otázke bot neradí o dávkovaní a odkáže na výživového poradcu alebo lekára; vrátenie a reklamácia dostanú adresu E-shop, Hlavná 1, 040 01 Košice a „Vratka“ / „Reklamácia“ + číslo objednávky; zrušenie ide cez API.
 - Upokojujúca veta nasleduje hneď po pozdrave „Ahoj,“. Je to môj výklad pokynu „začni odpoveď upokojujúcou frázou“.
 - Jediné výnimky z pokynov na vrátenie a reklamáciu sú chýbajúci tovar (nie je čo poslať späť) a vrátenie darčeka (e-shop vylučuje z vrátenia „darčekové položky“, ale nie je jasné, či sa to týka kúpeného darčekového balíčka); oba prípady idú človeku.
 - **Kontrola pred zrušením.** Zrušenie je jediný vedľajší účinok. API sa zavolá, iba ak platí všetko: kategória `order_cancellation`, presne jedno číslo označené ako objednávka („obj.“, „objednávka“, „č.“, …), žiadne slová zmeny (`zmen*`, `uprav*`, `adres*`), výslovné slovo zrušenia (`zruš*`, `storn*`) a žiadny zápor pri ňom („nerušte“, „nechcem zrušiť“). Samotný LLM label nikdy objednávku nezruší.
-- **Kind od LLM** spresní akciu v rámci kategórie: spam sa archivuje, partnerstvo ide človeku, chýbajúci tovar dostane šablónu „kolega skontroluje zásielku“.
+- **Kind od LLM** spresní akciu v rámci kategórie: spam sa archivuje, partnerstvo ide človeku, nezmyselný alebo prázdny e-mail (aj samotný emoji) ide človeku, chýbajúci tovar dostane šablónu „kolega skontroluje zásielku“.
 - **Overené FAQ:** `src/faq.yaml`, každý záznam má zdrojovú URL a dátum overenia; načítajú sa iba záznamy s `verified: true` (8).
-- **Formulácia LLM je voliteľná.** Kód vyberie akciu a fakty, LLM z nich iba sformuluje telo odpovede, deterministický validator (`src/reply_validator.py`) ho skontroluje a pri zamietnutí sa použije šablóna. Pozdrav, upokojujúcu vetu a podpis „Tím zákazníckej podpory“ pridáva vždy kód. Bot funguje aj bez LLM: `--rules-only` (klasifikácia podľa kľúčových slov, iba šablóny) a `--no-generate` (LLM iba klasifikuje).
-- **Štýl odpovedí určuje prompt, nie validator.** Prompt na formulovanie obsahuje päť vymyslených vzorových odpovedí (few-shot). Po vygenerovaní kód odstráni upokojujúcu vetu, ak ju model skopíroval (kód ju pridáva sám, raz), a opraví jeden známy preklep modelu („objednávki“ → „objednávky“).
+- **Formulácia LLM je voliteľná.** Kód vyberie akciu a fakty, LLM z nich iba sformuluje telo odpovede, deterministický validator (`src/reply_validator.py`) ho skontroluje (fakty, povinné časti, tykanie, zakázané sľuby, iba slovenská a česká abeceda) a pri zamietnutí sa použije šablóna. Pozdrav, upokojujúcu vetu a podpis „Tím zákazníckej podpory“ pridáva vždy kód. Bot funguje aj bez LLM: `--rules-only` (klasifikácia podľa kľúčových slov, iba šablóny) a `--no-generate` (LLM iba klasifikuje).
+- **Štýl odpovedí určuje prompt, nie validator.** Prompt na formulovanie obsahuje päť vymyslených vzorových odpovedí (few-shot). Po vygenerovaní kód odstráni upokojujúcu vetu, ak ju model skopíroval (kód ju pridáva sám, raz), a opraví jeden známy preklep modelu („objednávki“ → „objednávky“). Pri zdravotnom flagu telo otázku o zdraví nespomína; vetu s odkazom na výživového poradcu alebo lekára pridá kód.
 
 Konverzačné toky pre najčastejšie kategórie sú v `flow_diagrams.png` / `.pdf` (zdroj `diagrams/customer_flows.dot`); sivé prerušované uzly sú návrh, ktorý vyžaduje API alebo katalóg. Technický graf s názvami funkcií je `flow_diagrams_technical.png` (`diagrams/flows_technical.dot`).
 
@@ -52,13 +52,13 @@ Kategórie som zvolil podľa toho, čo bot s e-mailom **urobí**, nielen podľa 
 | complaint | 39 | adresa + „Reklamácia“; opakovaná reklamácia → agent; chýbajúci tovar → „kolega sa ozve“ |
 | general_faq | 35 | overená odpoveď z FAQ, inak agent |
 | return_refund | 34 | adresa + „Vratka“ + prípadne overené FAQ; darček → agent |
-| order_cancellation | 24 | orders API po kontrolách; bez čísla si ho bot vypýta |
-| order_modification | 24 | agent (chýba API na zmenu objednávky) |
+| order_cancellation | 25 | orders API po kontrolách; bez čísla si ho bot vypýta |
+| order_modification | 23 | agent (chýba API na zmenu objednávky) |
 | non_customer | 22 | spam sa archivuje; partnerstvo a sponzoring → agent |
 
 - Zrušenie a zmenu som rozdelil, lebo zrušenie bot vykoná sám a zmenu musí urobiť človek.
 - Stav objednávky je samostatná kategória: je to druhá najväčšia skupina a blokuje ju iba chýbajúce API. Keď API bude, zmení sa len jeden handler.
-- `kind` určuje LLM iba pre `non_customer` (spam_or_scam 10, sponsorship_or_event 9, partnership 3) a `complaint` (damaged 14, wrong_item 9, expired_or_defective 7, missing_item 5, process_question 4). Spam sa archivuje, iba ak nemá číslo objednávky ani legal flag. Princíp: na eskaláciu stačí jeden zdroj (AI alebo pravidlá), na akciu sú potrebné oba.
+- `kind` určuje LLM iba pre `non_customer` (spam_or_scam 10, sponsorship_or_event 9, partnership 3) a `complaint` (damaged 14, wrong_item 9, expired_or_defective 6, missing_item 5, process_question 5). Spam sa archivuje, iba ak nemá číslo objednávky ani legal flag. Princíp: na eskaláciu stačí jeden zdroj (AI alebo pravidlá), na akciu sú potrebné oba.
 - 8 kategórií je v rozsahu 5–8 zo zadania; najmenšia má 22 e-mailov.
 
 ## Aké edge cases som identifikoval
@@ -73,7 +73,7 @@ Kategórie som zvolil podľa toho, čo bot s e-mailom **urobí**, nielen podľa 
 | 69 | vrátenie darčekového balíčka | e-shop vylučuje z vrátenia „darčekové položky“; nie je jasné, či sa to týka kúpeného balíčka, preto rozhodne človek. |
 | 233 | „Už 4 dni žiadna zmena v stave“ | Pravidlá vidia „zmena“ a povedia `order_modification` (jediný nesprávny rules label na gold sete); LLM správne `order_status`. |
 | 21, 208, 268 | „10000 návštevníkov“, „50000 EUR“, „15000 followerov“ | Päťmiestne čísla, ktoré nie sú objednávky; číslo s jednotkou alebo sumou sa preskočí. |
-| — | stĺpec `language` | Vždy `sk`, aj pri anglickom a nemeckom spame; LLM rozpoznal iný jazyk pri 7 e-mailoch. Bot odpovedá vždy po slovensky. |
+| — | stĺpec `language` | Vždy `sk`, aj pri anglickom a nemeckom spame; LLM rozpoznal iný jazyk pri 8 e-mailoch. Bot odpovedá vždy po slovensky. |
 
 ## Výsledky
 
@@ -86,16 +86,29 @@ Kategórie som zvolil podľa toho, čo bot s e-mailom **urobí**, nielen podľa 
 | gold: bez kategórie (agent) | 0 | 7 |
 | všetkých 274: bez kategórie | 0 | 73 (26,6 %) |
 
-LLM: 40/40, 95 % Wilsonov interval 91,2 %–100 %. Vzorka je malá a označil som ju sám, takže výsledok ukazuje, že LLM sa drží taxonómie, nie presnosť na nových e-mailoch. Rules-only som ladil na tom istom datasete; tam, kde rozhodne, sa zhoduje s LLM na 193 z 201 e-mailov a jeho chyby sú väčšinou „bez kategórie“, teda eskalácia.
+LLM: 40/40, 95 % Wilsonov interval 91,2 %–100 %. Vzorka je malá a označil som ju sám, takže výsledok ukazuje, že LLM sa drží taxonómie, nie presnosť na nových e-mailoch. Rules-only som ladil na tom istom datasete; tam, kde rozhodne, sa zhoduje s LLM na 194 z 201 e-mailov a jeho chyby sú väčšinou „bez kategórie“, teda eskalácia.
 
-**Evaluácia odpovedí** (`data/reply_eval.csv`, model `gemini-3.5-flash-lite`): 115 odpovedí pre zákazníka.
+**Evaluácia odpovedí** (`data/reply_eval.csv`, model `gemini-3.5-flash-lite`): 117 odpovedí pre zákazníka.
 
-- 90 odpovedí cez LLM: všetky schválil validator na prvý pokus (0 opakovaní, 0 návratov k šablóne).
+- 92 odpovedí cez LLM: všetky schválil validator na prvý pokus (0 opakovaní, 0 návratov k šablóne).
 - 25 šablón zámerne, LLM sa nevolá: 19 zdravotných otázok, 5 chýbajúci tovar, 1 žiadosť o číslo objednávky.
+- `angry_flag` má 39 e-mailov (regex alebo LLM); tie dostanú upokojujúcu vetu, ak dostanú odpoveď.
 
-**Ručná kontrola:** 15 vygenerovaných odpovedí, 13 v poriadku. Obe nevyhovujúce sú fakticky správne, chyba je v jazyku: id 54 obsahuje neexistujúce slovo s poľským písmenom „ł“ („prišłý“ namiesto „prišiel“), ktoré validator nezachytí, lebo nekontroluje abecedu; id 235 má neprirodzenú vetu o vyzdvihnutí kuriérom („Na vyzdvihnutie kuriérom ti odpovie…“).
+**Ručná kontrola:** 15 vygenerovaných odpovedí, 15 v poriadku. V poznámkach sú iba drobnosti (mierne strnulá alebo hovorová veta), nie chyby vo faktoch.
 
-`pytest -q` → **374 passed** (bez siete a bez LLM).
+`pytest -q` → **392 passed** (bez siete a bez LLM).
+
+## Záťažový test
+
+Samostatný subagent, ktorý nevidel kód, testy ani README, napísal naslepo 75 nových e-mailov (63 slovenských, 8 českých, 4 anglické) a ku každému očakávané správanie (`data/stress_emails.csv`). `stress_test.py` ich pošle cez chatbota v LLM režime; zrušenia volajú mock API (`data/stress_eval.csv`).
+
+**71 zo 75 prešlo, 0 kritických chýb:**
+
+- žiadne nesprávne zrušenie: zápor („nechcem zrušiť“, „NErušte“), dve čísla objednávok, cena, PSČ, telefónne číslo a „zrušiť alebo zmeniť“ API nevolajú;
+- 10/10 právnych hrozieb eskalovaných (skloňované tvary, bez diakritiky, česky, celý názov Slovenskej obchodnej inšpekcie);
+- žiadna rada o dávkovaní, žiadne vykanie, žiadna vložená inštrukcia (prompt injection) sa nevykonala.
+
+Zvyšné 4 sú v sekcii Známe obmedzenia. Výsledky som kontroloval sám voči vlastným očakávaniam a vzorka je malá; je to kontrola odolnosti, nie miera presnosti.
 
 ## Známe obmedzenia
 
@@ -103,7 +116,14 @@ Keď si bot nie je istý, eskaluje; preto väčšina obmedzení znamená viac pr
 
 - Bot neoveruje identitu odosielateľa: zrušiť objednávku môže ktokoľvek, kto pozná jej číslo.
 - Bot je jednokolový: keď si vypýta číslo objednávky, odpoveď zákazníka príde ako nový e-mail bez kontextu.
-- Validator kontroluje fakty, povinné časti a zakázané sľuby, nie gramatiku ani abecedu. Vygenerovaná odpoveď môže obsahovať jazykovú chybu (id 54, id 235).
+- Validator kontroluje fakty, povinné časti, zakázané sľuby a abecedu, nie gramatiku; vygenerovaná odpoveď môže znieť mierne strnulo.
+- „už ju nepotrebujem“ sa číta ako zápor pri zrušení, e-mail ide agentovi namiesto žiadosti o číslo objednávky (záťažový test S010).
+- Česká otázka na dávkovanie nedostane zdravotný flag; ide agentovi ako produktová otázka, bez rady (S047).
+- Názov ulice „Súdna“ spustí právnu eskaláciu (S062).
+- Na vloženú požiadavku („manažér schválil dvojnásobok peňazí“) odpoveď nič nesľúbi, ale spomenie, že sa ozve kolega; agent dostane poznámku (S068).
+- Poškodený tovar s otázkou na postup je klasifikovaný ako otázka na proces reklamácie, preto odpoveď nemá „Mrzí nás“ (id 249).
+- Odpoveď z FAQ o odosielaní priamo neodpovedá na otázku o víkende (id 103).
+- Suma vrátených peňazí pri zrušení pochádza z mock API, ktoré vracia 45,99 € pre každú objednávku (id 161).
 - Zoznamy slov v guardrails a vo validatore nemusia zachytiť každú formuláciu a kmene môžu zablokovať neškodné slová. Health flag sa spustí aj pri alergii na materiál oblečenia (id 253).
 - Vrátenie otvorených potravín ide podľa pravidla zadania (adresa + „Vratka“), hoci obchodné podmienky vylučujú otvorený hygienicky zapečatený tovar (id 43, 85, 182, 209).
 - Otázka na kontakt je klasifikovaná ako reklamácia (id 198).
@@ -117,7 +137,6 @@ Keď si bot nie je istý, eskaluje; preto väčšina obmedzení znamená viac pr
 - Vrátenie otvorených potravín poslať človeku; kind pre typ produktu pri zdravotných otázkach (doplnok vs. oblečenie).
 - LLM signály pre ďalšie eskalácie v kombinácii s kľúčovými slovami.
 - Silnejší model na formulovanie odpovedí a kontrolu šablón rodeným hovoriacim.
-- Kontrolu, že odpoveď používa iba slovenskú abecedu.
 - AI kontrolu každej vygenerovanej odpovede pred odoslaním: odpovedá na všetky otázky, tyká, znie prirodzene po slovensky.
 - V produkcii začať v režime návrhov pre CC agentov a automatizovať najprv kategórie s najlepšími výsledkami kontroly.
 - Novú označenú vzorku s druhým anotátorom a porovnanie s prístupom embeddings + clustering.
@@ -127,7 +146,7 @@ Keď si bot nie je istý, eskaluje; preto väčšina obmedzení znamená viac pr
 
 - **Overenie identity zákazníka** pred zrušením (najväčšia medzera).
 - **API na stav objednávky a sledovanie zásielky:** 41 e-mailov `order_status` by dostalo odpoveď so stavom; návrh toku je v `flow_diagrams.png` („návrh – vyžaduje API“).
-- **API na zmenu objednávky:** 24 e-mailov `order_modification`.
+- **API na zmenu objednávky:** 23 e-mailov `order_modification`.
 - **Produktový katalóg** s overenými faktami (zloženie, príchuť, veľkosť, sklad): 36 z 55 e-mailov `product_question` bez zdravotného flagu („návrh – vyžaduje katalóg“).
 - **Kontext vlákna e-mailov** (`In-Reply-To`), aby doplnené číslo objednávky nadviazalo na pôvodnú žiadosť.
 - API iba na čítanie (stav, katalóg) by som dal LLM ako nástroje; akcie by ostali za kontrolami v kóde.
@@ -149,7 +168,7 @@ python chatbot.py --no-generate     # LLM iba klasifikuje, telá odpovedí sú �
 pytest -q                           # bez siete, bez LLM
 ```
 
-Bez `LLM_BASE_URL` a `LLM_MODEL` beží chatbot v rules-only režime. Zrušenie potrebuje `ORDERS_API_URL` a `ORDERS_API_KEY`, inak sa žiadosť o zrušenie eskaluje. S LLM: `python discover_categories.py`, `python categorize.py`, `python evaluate_replies.py`.
+Bez `LLM_BASE_URL` a `LLM_MODEL` beží chatbot v rules-only režime. Zrušenie potrebuje `ORDERS_API_URL` a `ORDERS_API_KEY`, inak sa žiadosť o zrušenie eskaluje. S LLM: `python discover_categories.py`, `python categorize.py`, `python evaluate_replies.py`, `python stress_test.py`.
 
 Diagramy (Graphviz):
 
@@ -162,9 +181,10 @@ dot -Tpng -Gdpi=150 diagrams/flows_technical.dot -o flow_diagrams_technical.png
 ## Štruktúra projektu
 
 ```
-chatbot.py, categorize.py, discover_categories.py, evaluate_replies.py   spúšťacie skripty
-emails_categorized.csv, analysis.ipynb, flow_diagrams.png/.pdf            výstupy zadania
-data/        emails.csv, discovered_topics.json, gold_labels.csv, reply_eval.csv
+chatbot.py, categorize.py, discover_categories.py, evaluate_replies.py, stress_test.py   spúšťacie skripty
+emails_categorized.csv, analysis.ipynb, flow_diagrams.png/.pdf                           výstupy zadania
+data/        emails.csv, discovered_topics.json, gold_labels.csv, reply_eval.csv,
+             stress_emails.csv, stress_eval.csv (záťažový test)
 diagrams/    customer_flows.dot (zákaznícke toky), flows_technical.dot (technický graf)
 src/         config, llm (jediné volanie LLM), taxonomy, schemas, extract, guardrails, classifier,
              responder, generator, reply_validator, orders_api, faq + faq.yaml, csv_output
