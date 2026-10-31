@@ -8,8 +8,8 @@ Výstupy podľa zadania: `emails_categorized.csv`, `analysis.ipynb`, `flow_diagr
 
 | čo sa stane s e-mailom | e-maily | podiel |
 |---|---:|---:|
-| **bot vybaví sám**: odpoveď bez poznámky pre agenta (79) + automaticky archivovaný spam (10) | **89** | 32,5 % |
-| odpoveď zákazníkovi **a** poznámka pre CC agenta (19 zdravotných otázok, 11 „kolega sa ozve“, 5 chýbajúci tovar, 1 návrat k šablóne) | **36** | 13,1 % |
+| **bot vybaví sám**: odpoveď bez poznámky pre agenta (81) + automaticky archivovaný spam (10) | **91** | 33,2 % |
+| odpoveď zákazníkovi **a** poznámka pre CC agenta (19 zdravotných otázok, 10 „kolega sa ozve“, 5 chýbajúci tovar) | **34** | 12,4 % |
 | iba CC agent | **149** | 54,4 % |
 
 Posledná skupina existuje, lebo bot odpovedá iba z overených faktov: chýba API na stav objednávky (41) a na zmenu objednávky (24), chýba produktový katalóg (36), otázka nemá overenú odpoveď v FAQ (27), ponuky partnerstva a sponzoringu patria človeku (12) a právne slová sa podľa zadania vždy eskalujú (2); zvyšných 7 zastavili kontroly pred zrušením, opakovaná reklamácia alebo vrátenie darčeka.
@@ -27,6 +27,7 @@ E-mail prejde cez `src/extract.py` (čísla objednávok), `src/guardrails.py` (l
 - **Kind od LLM** spresní akciu v rámci kategórie: spam sa archivuje, partnerstvo ide človeku, chýbajúci tovar dostane šablónu „kolega skontroluje zásielku“.
 - **Overené FAQ:** `src/faq.yaml`, každý záznam má zdrojovú URL a dátum overenia; načítajú sa iba záznamy s `verified: true` (8).
 - **Formulácia LLM je voliteľná.** Kód vyberie akciu a fakty, LLM z nich iba sformuluje telo odpovede, deterministický validator (`src/reply_validator.py`) ho skontroluje a pri zamietnutí sa použije šablóna. Pozdrav, upokojujúcu vetu a podpis „Tím zákazníckej podpory“ pridáva vždy kód. Bot funguje aj bez LLM: `--rules-only` (klasifikácia podľa kľúčových slov, iba šablóny) a `--no-generate` (LLM iba klasifikuje).
+- **Štýl odpovedí určuje prompt, nie validator.** Prompt na formulovanie obsahuje päť vymyslených vzorových odpovedí (few-shot). Po vygenerovaní kód odstráni upokojujúcu vetu, ak ju model skopíroval (kód ju pridáva sám, raz), a opraví jeden známy preklep modelu („objednávki“ → „objednávky“).
 
 Konverzačné toky pre najčastejšie kategórie sú v `flow_diagrams.png` / `.pdf` (zdroj `diagrams/customer_flows.dot`); sivé prerušované uzly sú návrh, ktorý vyžaduje API alebo katalóg. Technický graf s názvami funkcií je `flow_diagrams_technical.png` (`diagrams/flows_technical.dot`).
 
@@ -87,15 +88,14 @@ Kategórie som zvolil podľa toho, čo bot s e-mailom **urobí**, nielen podľa 
 
 LLM: 40/40, 95 % Wilsonov interval 91,2 %–100 %. Vzorka je malá a označil som ju sám, takže výsledok ukazuje, že LLM sa drží taxonómie, nie presnosť na nových e-mailoch. Rules-only som ladil na tom istom datasete; tam, kde rozhodne, sa zhoduje s LLM na 193 z 201 e-mailov a jeho chyby sú väčšinou „bez kategórie“, teda eskalácia.
 
-**Evaluácia odpovedí** (`data/reply_eval.csv`, model `gemini-3.5-flash-lite`): 115 odpovedí pre zákazníka. Prompt na formulovanie som upravoval podľa merania: model napríklad sľuboval termíny („čoskoro“), preto som ich zakázal v prompte aj vo validatore.
+**Evaluácia odpovedí** (`data/reply_eval.csv`, model `gemini-3.5-flash-lite`): 115 odpovedí pre zákazníka.
 
+- 90 odpovedí cez LLM: všetky schválil validator na prvý pokus (0 opakovaní, 0 návratov k šablóne).
 - 25 šablón zámerne, LLM sa nevolá: 19 zdravotných otázok, 5 chýbajúci tovar, 1 žiadosť o číslo objednávky.
-- 90 odpovedí cez LLM: 85 schválil validator na prvý pokus, 4 po druhom pokuse (id 12, 102, 117, 227), 1 sa vrátila k šablóne (id 33). Zákazník dostane 89 vygenerovaných odpovedí a 26 šablón.
-- Validator zaznamenal 7 dôvodov zamietnutia pri 5 odpovediach: 4 × chýbajúca povinná časť, 2 × nekryté odmietnutie, 1 × nekrytý sľub („čoskoro“). Priemer pokusov 1,06.
 
-**Ručná kontrola:** 15 odpovedí, 13 v poriadku. Nie v poriadku: id 33 (bezpečná šablóna, ale neodpovedá na otázku o kuriérovi) a id 270 (preklep a zopakované „rozumiem“ po upokojujúcej vete).
+**Ručná kontrola:** 15 vygenerovaných odpovedí, 13 v poriadku. Obe nevyhovujúce sú fakticky správne, chyba je v jazyku: id 54 obsahuje neexistujúce slovo s poľským písmenom „ł“ („prišłý“ namiesto „prišiel“), ktoré validator nezachytí, lebo nekontroluje abecedu; id 235 má neprirodzenú vetu o vyzdvihnutí kuriérom („Na vyzdvihnutie kuriérom ti odpovie…“).
 
-`pytest -q` → **368 passed** (bez siete a bez LLM).
+`pytest -q` → **374 passed** (bez siete a bez LLM).
 
 ## Známe obmedzenia
 
@@ -103,7 +103,7 @@ Keď si bot nie je istý, eskaluje; preto väčšina obmedzení znamená viac pr
 
 - Bot neoveruje identitu odosielateľa: zrušiť objednávku môže ktokoľvek, kto pozná jej číslo.
 - Bot je jednokolový: keď si vypýta číslo objednávky, odpoveď zákazníka príde ako nový e-mail bez kontextu.
-- Validator kontroluje fakty, povinné časti a zakázané sľuby, nie gramatiku. Niektoré vygenerované odpovede majú drobné chyby (id 31 „objednávki“, id 259 neobratná veta, id 270).
+- Validator kontroluje fakty, povinné časti a zakázané sľuby, nie gramatiku ani abecedu. Vygenerovaná odpoveď môže obsahovať jazykovú chybu (id 54, id 235).
 - Zoznamy slov v guardrails a vo validatore nemusia zachytiť každú formuláciu a kmene môžu zablokovať neškodné slová. Health flag sa spustí aj pri alergii na materiál oblečenia (id 253).
 - Vrátenie otvorených potravín ide podľa pravidla zadania (adresa + „Vratka“), hoci obchodné podmienky vylučujú otvorený hygienicky zapečatený tovar (id 43, 85, 182, 209).
 - Otázka na kontakt je klasifikovaná ako reklamácia (id 198).
@@ -117,6 +117,9 @@ Keď si bot nie je istý, eskaluje; preto väčšina obmedzení znamená viac pr
 - Vrátenie otvorených potravín poslať človeku; kind pre typ produktu pri zdravotných otázkach (doplnok vs. oblečenie).
 - LLM signály pre ďalšie eskalácie v kombinácii s kľúčovými slovami.
 - Silnejší model na formulovanie odpovedí a kontrolu šablón rodeným hovoriacim.
+- Kontrolu, že odpoveď používa iba slovenskú abecedu.
+- AI kontrolu každej vygenerovanej odpovede pred odoslaním: odpovedá na všetky otázky, tyká, znie prirodzene po slovensky.
+- V produkcii začať v režime návrhov pre CC agentov a automatizovať najprv kategórie s najlepšími výsledkami kontroly.
 - Novú označenú vzorku s druhým anotátorom a porovnanie s prístupom embeddings + clustering.
 - Circuit breaker pre zaseknutý LLM.
 
