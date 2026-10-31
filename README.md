@@ -5,13 +5,13 @@
 - Roztriedil som 274 zákazníckych e-mailov z `data/emails.csv` do **8 kategórií**; LLM klasifikátor sa zhoduje s mojím ručným označením na **40 zo 40** e-mailov gold setu.
 - `chatbot.py` je CLI: na vstupe text e-mailu, na výstupe odpoveď pre zákazníka alebo správa pre CC agenta. Zrušenie objednávky volá mock orders API zo zadania.
 - Kód rozhoduje o akcii a faktoch, LLM iba formuluje telo odpovede a každé telo kontroluje deterministický validator.
-- Evaluácia (`data/reply_eval.csv`): **115** odpovedí pre zákazníka, z toho **90** vygenerovaných a validovaných; ručne som skontroloval 15 odpovedí, **12** je v poriadku.
+- Evaluácia (`data/reply_eval.csv`): **115** odpovedí pre zákazníka: **89** vygenerovaných a schválených validatorom, **1** návrat k šablóne, **25** šablón zámerne; ručne som skontroloval 15 odpovedí, **12** je v poriadku.
 - `pytest -q` → **301 passed** (bez siete a bez LLM).
 - Spustenie bez LLM jedným príkazom: `pip install -r requirements.txt && python chatbot.py --rules-only`.
 
 Výstupy podľa zadania: `emails_categorized.csv`, `analysis.ipynb`, `flow_diagrams.png` / `flow_diagrams.pdf`, `chatbot.py`, tento README, `requirements.txt`.
 
-Čísla v tomto README pochádzajú z `emails_categorized.csv`, `data/reply_eval.csv`, histórie týchto súborov v gite a z výstupu `pytest`. Výnimky sú pri číslach výslovne uvedené.
+Čísla v tomto README pochádzajú z aktuálnych súborov `emails_categorized.csv` a `data/reply_eval.csv` (rovnaké čísla zobrazuje vykonaný `analysis.ipynb`), z histórie týchto súborov v gite a z výstupu `pytest`. Čísla z histórie a výnimky sú pri číslach výslovne uvedené.
 
 ## 1. Prístup ku kategorizácii
 
@@ -82,8 +82,6 @@ Zhoda na 40 ručne označených e-mailoch (prepočítané z aktuálneho CSV a z 
 
 E-mail 96 („ZRUŠIŤ IHNEĎ! Zle som vyplnil adresu“) dostal v troch behoch rozdielne kategórie (dva uložené behy vyššie a jeden ručný beh chatbota 2026-10-30, ktorý nie je uložený v repozitári). Preto o zrušení objednávky nerozhoduje samotná kategória, ale kontroly v kóde (sekcia „Návrhové rozhodnutia“).
 
-Poznámka: uložené výstupy v `analysis.ipynb` ešte zodpovedajú prvému behu (napr. product_question 56, complaint 38); čísla v tomto README sú z aktuálneho CSV.
-
 ## 2. Prečo tieto kategórie
 
 Kategórie som zvolil podľa toho, čo bot s e-mailom **urobí**, nielen podľa témy. Každá kategória vedie k jednému handleru v `src/responder.py`:
@@ -149,21 +147,25 @@ Pravidlá validatora:
 
 `evaluate_replies.py` vytvorí odpoveď pre každý e-mail z `emails_categorized.csv`, ktorý dostane odpoveď pre zákazníka, a zapíše `data/reply_eval.csv` (prompt `reply-gen-v9`, model `gemini-3.5-flash-lite`).
 
+**Aktuálny stav** (`data/reply_eval.csv` v tomto commite; rovnaké čísla ukazuje `analysis.ipynb`, sekcia 6):
+
 - **115** odpovedí pre zákazníka.
-- **25** šablón zámerne (bez generovania): 19 zdravotných otázok, 5 chýbajúci tovar, 1 žiadosť o číslo objednávky.
-- **90** vygenerovaných: 86 prešlo validatorom na prvý pokus, 4 po druhom pokuse (id 12, 102, 117, 227).
+- **25** šablón zámerne (LLM sa nevolá): 19 zdravotných otázok, 5 chýbajúci tovar, 1 žiadosť o číslo objednávky.
+- **90** odpovedí prešlo cez LLM: **85** schválil validator na prvý pokus, **4** po druhom pokuse (id 12, 102, 117, 227) a **1** sa vrátila k šablóne (id 33). Zákazník teda dostane 89 vygenerovaných odpovedí a 26 šablón.
+- Validator zaznamenal **7** dôvodov zamietnutia pri **5** odpovediach: 4 × `missing` (chýba adresa, „Vratka“ alebo číslo objednávky), 2 × `refusal` (nekryté odmietnutie), 1 × `promise` („čoskoro“). Priemer pokusov pri odpovediach cez LLM: 1,06.
 
-Potom som pridal pravidlo pre nekryté odmietnutia. `--revalidate` (bez LLM) našiel jedno telo, ktoré nové pravidlo zamieta: id 33, vymyslené „s objednaním kuriéra ti nevieme pomôcť“. `--ids 33` ho vygeneroval znova; oba pokusy zopakovali vymyslené odmietnutie (`refusal:nevieme; refusal:nevieme`), takže zákazník dostane šablónu a CC agent poznámku o návrate k šablóne. V aktuálnom súbore je preto 89 vygenerovaných a 26 šablón.
-
-História ladenia:
+**Ako som sa k tomu dostal** (história ladenia; čísla v4–v9 opisujú predchádzajúce verzie súboru, nie aktuálny):
 
 | prompt | vygenerované | návrat k šablóne | dôvody zamietnutia | priemer pokusov |
 |---|---:|---:|---|---:|
 | v4 | 102 zo 109 | 7 | 43 (z toho 33 časových sľubov) | 1,30 |
 | v5 | 109 zo 109 | 0 | 4 | 1,03 |
-| v9 (zdravie iba šablóna) | 90 z 90 | 0 (pred pravidlom pre odmietnutia) | 5 | 1,04 |
+| v9 (zdravie iba šablóna) | 90 z 90 | 0 | 5 | 1,04 |
+| **aktuálny súbor** (v9 + pravidlo pre odmietnutia) | 89 z 90 | 1 (id 33) | 7 | 1,06 |
 
 Riadky v5 a v9 sú prepočítané z verzií `data/reply_eval.csv` v gite (`e0fda87`, `28b6abe`). Výsledok behu v4 nebol commitnutý; jeho čísla som zapísal z výstupu skriptu počas vývoja. Rozdiel medzi v4 a v5 spôsobil najmä zákaz časových sľubov v prompte.
+
+Po behu v9 som pridal pravidlo pre nekryté odmietnutia. `--revalidate` (bez LLM) našiel jedno telo, ktoré nové pravidlo zamieta: id 33, vymyslené „s objednaním kuriéra ti nevieme pomôcť“. `--ids 33` ho vygeneroval znova; oba pokusy zopakovali vymyslené odmietnutie (`refusal:nevieme; refusal:nevieme`), takže zákazník dostane šablónu a CC agent poznámku o návrate k šablóne. Preto sa z 86 odpovedí schválených na prvý pokus v behu v9 stalo 85 plus 1 návrat k šablóne a z 5 dôvodov zamietnutia 7.
 
 **Ručná kontrola:** 15 odpovedí (stĺpce `reviewer_ok`, `reviewer_note`), 12 v poriadku, 3 nie:
 
@@ -191,13 +193,13 @@ Riadky v5 a v9 sú prepočítané z verzií `data/reply_eval.csv` v gite (`e0fda
 ## 7. Známe obmedzenia
 
 - Gramatické chyby v niektorých vygenerovaných odpovediach (id 31, 259, 263, 270, 140).
-- 12 z 90 vygenerovaných tiel zopakuje otázku zákazníka, hoci prompt to zakazuje (moje ručné prečítanie, nie je to stĺpec v CSV).
+- 12 z 90 tiel vygenerovaných v behu v9 zopakuje otázku zákazníka, hoci prompt to zakazuje (moje ručné prečítanie, nie je to stĺpec v CSV).
 - Zoznamy slov vo validatore nemusia zachytiť iné formulácie a kmene môžu zablokovať neškodné slová.
 - Health flag sa spustí aj pri alergii na materiál oblečenia (id 253).
 - Falošný poplach `invented_number`, keď číslo napísal sám zákazník (id 235, „Vrátenie 2 produktov“).
 - Vrátenie otvorených potravín ide podľa pravidla zadania (adresa + „Vratka“), hoci obchodné podmienky vylučujú otvorený hygienicky zapečatený tovar (id 43, 85, 140, 182, 209).
 - Otázka na kontakt klasifikovaná ako reklamácia (id 198).
-- Pri e-mailoch o stave objednávky bez čísla si bot číslo nevypýta (idú rovno agentovi).
+- Pri e-mailoch o stave objednávky bez čísla (2 zo 41) si bot číslo nevypýta (idú rovno agentovi). Spolu nemá číslo objednávky 12 zo 162 e-mailov v kategóriách týkajúcich sa objednávky (7,4 %).
 
 ## 8. Suma vrátenia peňazí
 
@@ -341,7 +343,7 @@ categorize.py                  označí všetky e-maily -> emails_categorized.cs
 discover_categories.py         krok 1: LLM navrhne témy -> data/discovered_topics.json
 evaluate_replies.py            vygeneruje odpovede pre evaluáciu -> data/reply_eval.csv
 emails_categorized.csv         každý e-mail s kategóriou, kind, zdôvodnením, jazykom, číslami objednávok, flagmi
-analysis.ipynb                 EDA: kategórie, zhoda s gold setom, flagy, čo sa dá vyriešiť hneď, pozorovania
+analysis.ipynb                 EDA: zhrnutie, kategórie a kind, zhoda s gold setom, flagy, čo automatizovať najprv, kvalita generovania odpovedí, pozorovania
 flow_diagrams.png/.pdf         konverzačné toky (z diagrams/flows.dot)
 requirements.txt               závislosti
 .env.example                   konfiguračné kľúče s prázdnymi hodnotami
