@@ -161,6 +161,18 @@ def test_ai_note_under_the_agent_line_of_a_customer_reply(monkeypatch, email, su
                                                   " | category: complaint | order: 59643\nAI note: forced")
 
 
+def test_reply_source_only_with_debug(monkeypatch, email, subject):
+    force(monkeypatch, Category.COMPLAINT, "missing_item")
+    result = respond(subject(13), email(13))
+    result.validator_reasons = ["contains:Ahoj"]
+    plain, debug = chatbot.format_result(result), chatbot.format_result(result, debug=True)
+    assert "reply_source" not in plain and "rejected" not in plain
+    assert "reply_source: template (rejected: contains:Ahoj)" in debug
+    for out in (plain, debug):  # the agent line and the AI note are for the CC agent: always shown
+        assert "[SPRÁVA PRE CC AGENTA] reason: missing item - check the shipment" in out
+        assert out.endswith("\nAI note: forced")
+
+
 def test_no_ai_note_without_an_agent_line(monkeypatch, email, subject):
     force(monkeypatch, Category.COMPLAINT, "damaged")
     result = respond(subject(24), email(24), use_llm=False)  # complaint instructions, no agent_note

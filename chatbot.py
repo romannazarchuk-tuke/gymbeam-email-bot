@@ -13,13 +13,16 @@ from src.responder import BotResult, agent_line, respond
 EXIT_WORD = "exit"
 
 
-def format_result(result: BotResult) -> str:
+def format_result(result: BotResult, debug: bool = False) -> str:
+    """debug adds reply_source and the validator's rejections (for the developer, not the CC agent)."""
     if result.kind == "agent_message":
         label = "[SPRÁVA PRE CC AGENTA]" if result.needs_human else "[SYSTÉMOVÁ SPRÁVA]"
         return f"{label} {result.text}" + _ai_note(result)
-    out = f"[ODPOVEĎ PRE ZÁKAZNÍKA]\n{result.text}\n\nreply_source: {result.reply_source}"
-    if result.validator_reasons:
-        out += f" (rejected: {', '.join(result.validator_reasons)})"
+    out = f"[ODPOVEĎ PRE ZÁKAZNÍKA]\n{result.text}"
+    if debug:
+        out += f"\n\nreply_source: {result.reply_source}"
+        if result.validator_reasons:
+            out += f" (rejected: {', '.join(result.validator_reasons)})"
     if result.agent_note:
         note = agent_line(result.agent_note, result.category, result.order_numbers)
         out += f"\n\n[SPRÁVA PRE CC AGENTA] {note}" + _ai_note(result)
@@ -55,6 +58,7 @@ def main() -> None:
     parser.add_argument(
         "--no-generate", action="store_true", help="LLM classifies only; reply bodies are templates"
     )
+    parser.add_argument("--debug", action="store_true", help="also print reply_source and rejected reasons")
     args = parser.parse_args()
     generate = not args.no_generate
 
@@ -62,12 +66,12 @@ def main() -> None:
     print(f"Mode: LLM ({settings.LLM_MODEL})" if use_llm else "Mode: rules-only")
 
     if args.text is not None:
-        print(format_result(respond("", args.text, use_llm, generate)))
+        print(format_result(respond("", args.text, use_llm, generate), args.debug))
         return
 
     print('Paste an email, finish it with an empty line. "exit" quits.')
     while (email := read_email()) is not None:
-        print(format_result(respond("", email, use_llm, generate)) + "\n")
+        print(format_result(respond("", email, use_llm, generate), args.debug) + "\n")
 
 
 if __name__ == "__main__":

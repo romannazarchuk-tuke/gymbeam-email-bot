@@ -233,7 +233,7 @@ def test_chatbot_no_generate_flag(monkeypatch, capsys, fake_llm, llm_on, email):
     fake = fake_llm()
     force_category(monkeypatch, Category.COMPLAINT)
     monkeypatch.setattr(chatbot, "settings", LLM_ON)
-    monkeypatch.setattr(sys, "argv", ["chatbot.py", "--text", email(13), "--no-generate"])
+    monkeypatch.setattr(sys, "argv", ["chatbot.py", "--text", email(13), "--no-generate", "--debug"])
     chatbot.main()
     assert "reply_source: template" in capsys.readouterr().out
     assert fake.calls == []
