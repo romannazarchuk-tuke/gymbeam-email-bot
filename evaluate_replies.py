@@ -2,8 +2,11 @@
 
 Category and kind come from the CSV (no reclassification, to save quota). Each row has the template
 body next to the generated body and the last rejected body (bodies only), the full reply as the customer gets it (final_text),
-the agent note, plus empty reviewer_ok / reviewer_note columns for the manual review.
+the agent note, the generation model, plus empty reviewer_ok / reviewer_note columns for the manual review.
 Cancellation emails call the live mock orders API (it is stateless, so this is harmless).
+
+--revalidate  no LLM calls: run the current validator over every generated_text in data/reply_eval.csv.
+--ids 33,31   regenerate only these rows in place; all other rows (and the reviewer columns) stay unchanged.
 """
 
 import argparse
@@ -16,6 +19,8 @@ import pandas as pd
 
 from src.config import settings
 from src.csv_output import save_csv
+from src.guardrails import compute_flags
+from src.reply_validator import validate_body
 from src.responder import respond
 from src.taxonomy import Category
 
@@ -25,10 +30,12 @@ LIMIT_OUTPUT_PATH = Path("data/reply_eval.limit.csv")  # git-ignored; --limit ne
 
 MAX_LLM_UNAVAILABLE_IN_A_ROW = 3  # e.g. the daily free-tier quota is used up
 FIXED_TEMPLATE = "-"  # action of a reply with no generation step (ask for order number, missing item, ...)
+FACTS_SEP = "; "
 COLUMNS = [
-    "id", "category", "kind", "action", "reply_source", "attempts", "validator_reasons", "facts",
+    "id", "category", "kind", "action", "reply_source", "model", "attempts", "validator_reasons", "facts",
     "template_text", "generated_text", "rejected_text", "final_text", "agent_note", "reviewer_ok", "reviewer_note",
 ]
+REVIEWER_COLUMNS = ["reviewer_ok", "reviewer_note"]
 CATEGORIES = {category.value for category in Category}
 
 
@@ -42,7 +49,8 @@ def _used_llm(result, category: Category) -> bool:
     return bool(result.generation and result.generation.attempts) or category is Category.GENERAL_FAQ
 
 
-def eval_row(email, category: str, kind: str, result) -> dict:
+def eval_row(email, category: str, kind: str, result, model: str) -> dict:
+    """model is recorded only for rows where generation actually ran."""
     gen = result.generation
     return {
         "id": email.id,
@@ -50,9 +58,10 @@ def eval_row(email, category: str, kind: str, result) -> dict:
         "kind": kind,
         "action": gen.action if gen else FIXED_TEMPLATE,
         "reply_source": result.reply_source,
+        "model": model if gen and gen.attempts else "",
         "attempts": gen.attempts if gen else 0,
         "validator_reasons": "; ".join(result.validator_reasons),
-        "facts": "; ".join(gen.facts) if gen else "",
+        "facts": FACTS_SEP.join(gen.facts) if gen else "",
         "template_text": gen.template if gen else result.body,
         "generated_text": (gen.generated or "") if gen else "",
         "rejected_text": (gen.rejected or "") if gen else "",
@@ -85,20 +94,77 @@ def print_summary(rows: pd.DataFrame) -> None:
         print(f"\nAverage attempts (replies with a generation step): {generated['attempts'].mean():.2f}")
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--limit", type=int, help="stop after N customer replies")
-    args = parser.parse_args()
-
-    if not settings.llm_enabled:
-        sys.exit("LLM is not configured (.env): there is nothing to evaluate.")
-
+def load_emails() -> pd.DataFrame:
     emails = pd.read_csv(INPUT_PATH, keep_default_na=False)
     if "kind" not in emails.columns:
         print(f"NOTE: {INPUT_PATH} has no 'kind' column (old categorize run): kind is empty for every email.")
         emails["kind"] = ""
-    output_path = LIMIT_OUTPUT_PATH if args.limit else OUTPUT_PATH
+    return emails
 
+
+def revalidate(evaluated: pd.DataFrame, emails: pd.DataFrame) -> list[tuple[int, list[str]]]:
+    """(id, reasons) for every generated body the current validator rejects. No LLM calls.
+    The validator gets what respond() gave it: subject + text, and order numbers found in them."""
+    texts = emails.set_index("id")
+    rejected = []
+    for row in evaluated.itertuples():
+        if not row.generated_text:
+            continue
+        full = f"{texts.at[row.id, 'subject']}\n{texts.at[row.id, 'email_text']}"
+        facts = row.facts.split(FACTS_SEP) if row.facts else []
+        order_numbers = compute_flags(full).order_numbers
+        reasons = validate_body(row.generated_text, row.action, facts, order_numbers, full)
+        if reasons:
+            rejected.append((row.id, reasons))
+    return rejected
+
+
+def check_model(evaluated: pd.DataFrame, model: str) -> None:
+    """Exit unless every recorded generation model equals `model`: one table, one model."""
+    if "model" not in evaluated.columns:
+        sys.exit(
+            f"{OUTPUT_PATH} has no 'model' column: the model of its rows is unknown. "
+            "Run a full evaluation first."
+        )
+    recorded = sorted({m for m in evaluated["model"] if m})
+    if any(m != model for m in recorded):
+        sys.exit(
+            f"Generation model {model!r} differs from the one in {OUTPUT_PATH} ({', '.join(recorded)}): "
+            "mixing models in one table is not allowed. Run a full evaluation instead."
+        )
+
+
+def regenerate(evaluated: pd.DataFrame, emails: pd.DataFrame, ids: list[int], model: str) -> pd.DataFrame:
+    """A copy of `evaluated` with the rows of `ids` regenerated; reviewer columns are kept."""
+    check_model(evaluated, model)
+    missing = sorted(set(ids) - set(evaluated["id"]))
+    if missing:
+        sys.exit(f"ids not in {OUTPUT_PATH}: {', '.join(map(str, missing))}")
+
+    rows = evaluated.to_dict("records")
+    position = {row["id"]: i for i, row in enumerate(rows)}
+    by_id = {email.id: email for email in emails.itertuples()}
+    for n, email_id in enumerate(ids):
+        email = by_id[email_id]
+        category = Category(email.category)
+        result = respond(email.subject, email.email_text, category=category, kind=email.kind or None)
+        old = rows[position[email_id]]
+        if _llm_unavailable(result):
+            print(f"id={email_id}: LLM unavailable, row unchanged")
+        elif result.kind != "customer_reply":
+            print(f"id={email_id}: now an agent message ({result.reason}), row unchanged")
+        else:
+            new = eval_row(email, email.category, email.kind, result, model)
+            new.update({column: old[column] for column in REVIEWER_COLUMNS})
+            rows[position[email_id]] = new
+            print(f"id={email_id} {email.category} -> {result.reply_source}")
+        if _used_llm(result, category) and n < len(ids) - 1:
+            time.sleep(settings.LLM_REQUEST_DELAY_SECONDS)
+    return pd.DataFrame(rows, columns=COLUMNS)
+
+
+def run_full(emails: pd.DataFrame, limit: int | None) -> None:
+    output_path = LIMIT_OUTPUT_PATH if limit else OUTPUT_PATH
     rows = []
     unavailable_in_a_row = 0
     for email in emails.itertuples():
@@ -121,17 +187,53 @@ def main() -> None:
             unavailable_in_a_row = 0
 
         if result.kind == "customer_reply":
-            rows.append(eval_row(email, email.category, email.kind, result))
+            rows.append(eval_row(email, email.category, email.kind, result, settings.generation_model))
             print(f"[{len(rows)}] id={email.id} {email.category} -> {result.reply_source}")
         if _used_llm(result, category):
             time.sleep(settings.LLM_REQUEST_DELAY_SECONDS)
-        if args.limit and len(rows) >= args.limit:
+        if limit and len(rows) >= limit:
             break
 
     evaluated = pd.DataFrame(rows, columns=COLUMNS)
     saved = save_csv(evaluated, output_path)
     print(f"\nSaved {saved} ({len(evaluated)} rows)")
     print_summary(evaluated)
+
+
+def _parse_ids(text: str) -> list[int]:
+    try:
+        return [int(part) for part in text.split(",") if part.strip()]
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected comma-separated ids, got {text!r}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--limit", type=int, help="stop after N customer replies")
+    mode.add_argument("--revalidate", action="store_true", help="re-check generated bodies, no LLM calls")
+    mode.add_argument("--ids", type=_parse_ids, help="regenerate only these rows, e.g. 33,31")
+    args = parser.parse_args()
+
+    emails = load_emails()
+    if args.revalidate:
+        evaluated = pd.read_csv(OUTPUT_PATH, keep_default_na=False)
+        rejected = revalidate(evaluated, emails)
+        checked = (evaluated["generated_text"] != "").sum()
+        print(f"Generated bodies checked: {checked}; rejected by the current validator: {len(rejected)}")
+        for email_id, reasons in rejected:
+            print(f"  id={email_id}: {'; '.join(reasons)}")
+        return
+
+    if not settings.llm_enabled:
+        sys.exit("LLM is not configured (.env): there is nothing to evaluate.")
+    if args.ids:
+        evaluated = pd.read_csv(OUTPUT_PATH, keep_default_na=False)
+        updated = regenerate(evaluated, emails, args.ids, settings.generation_model)
+        saved = save_csv(updated, OUTPUT_PATH)
+        print(f"\nSaved {saved} ({len(args.ids)} ids requested, {len(updated)} rows in total)")
+        return
+    run_full(emails, args.limit)
 
 
 if __name__ == "__main__":
