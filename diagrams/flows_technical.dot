@@ -3,9 +3,9 @@
 // Reader-facing labels are in Slovak; code identifiers, category and kind values stay in English.
 // Render:
 //   dot -Tpng -Gdpi=150 diagrams/flows_technical.dot -o flow_diagrams_technical.png
-// Clusters: the 4 most frequent categories in emails_categorized.csv (product_question 55,
-// order_status 41, complaint 39, general_faq 35) + return_refund (34) + order_cancellation (24,
-// the assignment's example). order_modification (24) and non_customer (22) share one small cluster.
+// Clusters: the 4 most frequent categories in emails_categorized.csv (product_question 56,
+// order_status 41, complaint 39, general_faq 34) + return_refund (34) + order_cancellation (25,
+// the assignment's example). order_modification (23) and non_customer (22) share one small cluster.
 
 digraph flows {
   graph [rankdir=TB, fontname="Arial", fontsize=16, newrank=true, nodesep=0.35, ranksep=0.45,
@@ -17,9 +17,9 @@ digraph flows {
   // Colours: escalation = red, customer reply = green, archive = yellow, API call = blue, step = white.
   // ---------------------------------------------------------------- shared start
   start    [label="E-mail zákazníka\n(predmet + text)", shape=oval, fillcolor="#eeeeee"];
-  flags    [label="compute_flags() – regex, bez LLM\nlegal | angry | health | čísla objednávok (5 číslic)"];
+  flags    [label="compute_flags() – regex (legal | angry | health | čísla objednávok);\nangry a health doplní aj LLM"];
   legal    [label="ESKALÁCIA: právna téma\n(súd, právnik, SOI,\nochrana spotrebiteľa)\nbez odpovede zákazníkovi", fillcolor="#f4c7c3"];
-  classify [label="classify()\nLLM (Pydantic + retry, max. 3) -> category + kind\nak je LLM vypnuté alebo zlyhá -> pravidlá\n(kľúčové slová, bez kind)"];
+  classify [label="classify()\nLLM (Pydantic + retry, max. 3) -> category + kind + angry + health\nak je LLM vypnuté alebo zlyhá -> pravidlá\n(kľúčové slová, bez kind)"];
   unknown  [label="ESKALÁCIA: nezaradené\n(pravidlá si nie sú isté / žiadne\nkľúčové slovo, chyba LLM v dôvode)", fillcolor="#f4c7c3"];
   dispatch [label="handler podľa\nkategórie", shape=diamond, margin="0.05,0.05"];
 
@@ -31,7 +31,7 @@ digraph flows {
 
   // ---------------------------------------------------------------- order_cancellation
   subgraph cluster_cancel {
-    label="order_cancellation (24)"; style="rounded"; color="#888888"; fontsize=14;
+    label="order_cancellation (25)"; style="rounded"; color="#888888"; fontsize=14;
     c_neg    [label="Zápor pri slove o zrušení?\n(nerušte, nechcem zrušiť ...)"];
     c_negesc [label="ESKALÁCIA: zrušenie\nso záporom, rozhodne človek", fillcolor="#f4c7c3"];
     c_count  [label="Koľko čísel objednávok\nje v e-maile?"];
@@ -100,7 +100,7 @@ digraph flows {
 
   // ---------------------------------------------------------------- product_question
   subgraph cluster_product {
-    label="product_question (55)"; style="rounded"; color="#888888"; fontsize=14;
+    label="product_question (56)"; style="rounded"; color="#888888"; fontsize=14;
     p_health [label="Zdravotný príznak?\n(dávkovanie, alergia,\nlaktóza, lekár ...)"];
     p_reply  [label="ODPOVEĎ: žiadne rady k dávkovaniu,\nporaď sa s výživovým poradcom\nalebo lekárom\n(len šablóna, nikdy LLM)\n+ poznámka pre CC agenta", fillcolor="#c6e9c4"];
     p_esc    [label="ESKALÁCIA: chýba katalóg\nproduktov, fakty neoverené", fillcolor="#f4c7c3"];
@@ -116,7 +116,7 @@ digraph flows {
 
   // ---------------------------------------------------------------- general_faq
   subgraph cluster_faq {
-    label="general_faq (35)"; style="rounded"; color="#888888"; fontsize=14;
+    label="general_faq (34)"; style="rounded"; color="#888888"; fontsize=14;
     f_llm   [label="LLM zapnuté?\nLLM vyberie id overeného FAQ\n(schéma povolí len známe id)"];
     f_kw    [label="Kľúčové slová:\npresne jedno FAQ?"];
     f_reply [label="ODPOVEĎ: overená\nodpoveď z FAQ", fillcolor="#c6e9c4"];
@@ -130,7 +130,7 @@ digraph flows {
 
   // ---------------------------------------------------------------- other categories
   subgraph cluster_other {
-    label="order_modification (24), non_customer (22)"; style="rounded"; color="#888888"; fontsize=14;
+    label="order_modification (23), non_customer (22)"; style="rounded"; color="#888888"; fontsize=14;
     o_mod     [label="ESKALÁCIA: chýba API\nna úpravu objednávky", fillcolor="#f4c7c3"];
     o_kind    [label="non_customer:\nkind od LLM"];
     o_archive [label="ARCHÍV: spam sa archivuje\nautomaticky, bez človeka\n(needs_human = False)", fillcolor="#fff2cc"];

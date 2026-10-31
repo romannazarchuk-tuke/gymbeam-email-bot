@@ -4,8 +4,8 @@
 // Render:
 //   dot -Tpng -Gdpi=150 diagrams/customer_flows.dot -o flow_diagrams.png
 //   dot -Tpdf diagrams/customer_flows.dot -o flow_diagrams.pdf
-// Clusters: the 5 most frequent categories in emails_categorized.csv (product_question 55, order_status 41,
-// complaint 39, general_faq 35, return_refund 34) + order_cancellation (25, the assignment's example).
+// Clusters: the 5 most frequent categories in emails_categorized.csv (product_question 56, order_status 41,
+// complaint 39, return_refund 34, general_faq 34) + order_cancellation (25, the assignment's example).
 
 digraph customer_flows {
   graph [rankdir=TB, fontname="Arial", fontsize=18, newrank=true, nodesep=0.3, ranksep=0.4,
@@ -85,7 +85,7 @@ digraph customer_flows {
 
   // ---------------------------------------------------------------- product_question
   subgraph cluster_product {
-    label="Otázka na produkt (55)"; style="rounded"; color="#888888"; fontsize=14;
+    label="Otázka na produkt (56)"; style="rounded"; color="#888888"; fontsize=14;
     p_health [label="Zdravotná otázka?\n(dávkovanie, choroba,\nalergia, tehotenstvo ...)"];
     p_hrep   [label="ODPOVEĎ: o dávkovaní neradíme,\nporaď sa s lekárom alebo\nvýživovým poradcom\n+ správa pre CC agenta", fillcolor="#c6e9c4"];
     p_esc    [label="DNES – CC AGENT:\nchýba produktový katalóg", fillcolor="#f4c7c3"];
@@ -117,7 +117,7 @@ digraph customer_flows {
 
   // ---------------------------------------------------------------- general_faq
   subgraph cluster_faq {
-    label="Všeobecná otázka (35)"; style="rounded"; color="#888888"; fontsize=14;
+    label="Všeobecná otázka (34)"; style="rounded"; color="#888888"; fontsize=14;
     f_q   [label="Je odpoveď v overenom FAQ?\n(doprava, platba, vrátenie peňazí ...)"];
     f_rep [label="ODPOVEĎ: overená\nodpoveď z FAQ", fillcolor="#c6e9c4"];
     f_esc [label="CC AGENT: odpoveď nie je\noverená, bot nehádá", fillcolor="#f4c7c3"];
