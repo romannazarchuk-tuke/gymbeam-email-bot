@@ -184,6 +184,20 @@ def test_llm_not_configured_never_calls_the_llm(monkeypatch, fake_llm, email, su
     assert fake.calls == []
 
 
+@pytest.mark.parametrize("email_id", [2, 125, 253])  # gluten, BCAA dosing, hoodie material allergy
+def test_health_reply_is_template_only(monkeypatch, fake_llm, llm_on, email, subject, email_id):
+    fake = fake_llm()
+    monkeypatch.setattr(responder, "generate_body", lambda *args: pytest.fail("generator ran"))
+    force_category(monkeypatch, Category.PRODUCT_QUESTION)
+    result = respond(subject(email_id), email(email_id))
+    assert (result.kind, result.reply_source, result.generation) == ("customer_reply", "template", None)
+    assert result.text == "\n\n".join(
+        [TEMPLATES["greeting"], TEMPLATES["health_reply"], TEMPLATES["signature"]]
+    )
+    assert result.agent_note == responder.HEALTH_NOTE
+    assert fake.calls == []
+
+
 def test_legal_email_is_never_generated(fake_llm, llm_on):
     fake = fake_llm()
     result = respond("", f"Chýba mi tovar z objednávky {ORDER}, inak idem na súd.")

@@ -376,11 +376,10 @@ def respond(
     if category is Category.COMPLAINT:
         return _complaint(category, flags, normalized, gen_email, kind)
     if category is Category.PRODUCT_QUESTION:
-        if flags.health:
-            reply = _body([TEMPLATES["health_reply"]], "health", [], flags, gen_email)
+        if flags.health:  # template only, never generated: the strictest rule of the assignment
             return _reply(
-                category=category, reason="health question", flags=flags,
-                agent_note=HEALTH_NOTE, add_health_note=False, **reply,
+                [TEMPLATES["health_reply"]], category, "health question", flags,
+                agent_note=HEALTH_NOTE, add_health_note=False,
             )
         return _agent("product question - no product catalog", category, flags)
     if category is Category.GENERAL_FAQ:
