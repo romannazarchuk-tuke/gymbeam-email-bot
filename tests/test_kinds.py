@@ -134,6 +134,14 @@ def test_other_complaints_keep_the_complaint_flow(monkeypatch, email, subject, k
     assert result.kind == "customer_reply"
     assert RETURN_ADDRESS in result.text and "„Reklamácia“" in result.text and "45728" in result.text
     assert result.agent_note is None
+    assert "Mrzí nás" in result.text  # something went wrong: the template keeps the regret sentence
+
+
+def test_process_question_has_no_regret_sentence(monkeypatch):
+    force(monkeypatch, Category.COMPLAINT, "process_question")
+    result = respond("", "Ako sa podáva reklamácia? Objednávka 45728.", use_llm=False)
+    assert TEMPLATES["complaint_process"].format(order="číslo objednávky 45728") in result.text
+    assert "Mrzí" not in result.text
 
 
 def test_chatbot_prints_system_message_for_archived_spam(monkeypatch, email, subject):

@@ -58,6 +58,11 @@ TEMPLATES: dict[str, str] = {
         "Mrzí nás, že s tovarom nie je všetko v poriadku. Reklamáciu vybavíš takto: tovar pošli na adresu "
         + RETURN_ADDRESS + " a na balík napíš „Reklamácia“ a {order}."
     ),
+    # process_question: nothing went wrong, the customer asks how it works -> no regret sentence.
+    "complaint_process": (
+        "Reklamáciu vybavíš takto: tovar pošli na adresu " + RETURN_ADDRESS
+        + " a na balík napíš „Reklamácia“ a {order}."
+    ),
     # Nothing to send back, so no address and no "Reklamácia". "nás": the reply is signed by the team.
     "missing_item": "Mrzí nás, že ti v balíku niečo chýba. Kolega skontroluje tvoju zásielku a ozve sa ti.",
     "missing_item_order": (
@@ -328,7 +333,8 @@ def _complaint(
         else:
             body = TEMPLATES["missing_item"]
         return _reply([body], category, "missing item", flags, agent_note=MISSING_ITEM_NOTE)
-    body = [TEMPLATES["complaint_instructions"].format(order=_order_ref(flags))]
+    template = "complaint_process" if kind == "process_question" else "complaint_instructions"
+    body = [TEMPLATES[template].format(order=_order_ref(flags))]
     reply = _body(body, "complaint", [], flags, gen_email)
     return _reply(category=category, reason="complaint instructions", flags=flags, **reply)
 
