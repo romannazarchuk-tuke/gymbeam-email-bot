@@ -208,6 +208,11 @@ def test_url_from_facts_is_allowed():
         # speed
         ("Peniaze pošleme hneď.", "hned"),
         ("Vybavíme to okamžite.", "okamzit"),
+        ("Peniaze pošleme ihneď.", "ihned"),
+        ("Peniaze ti čoskoro vrátime.", "coskoro"),
+        ("Vybavíme to rýchlo.", "rychlo"),
+        ("Ozveme sa v najbližších  dňoch.", "v najblizsich dnoch"),
+        ("Balík dostaneš do zajtra.", "do zajtra"),
         # full amount
         ("Vrátime ti celú sumu.", "celu sum"),
         ("Dostaneš plnú  sumu.", "plnu sum"),

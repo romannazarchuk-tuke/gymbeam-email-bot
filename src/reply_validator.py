@@ -45,7 +45,8 @@ _DOSING_PATTERNS: dict[str, re.Pattern[str]] = {
 # Promises the code never decides: allowed only when the same stem is in the facts. Word starts,
 # matched on normalized text; a space matches any whitespace ("celú  sumu").
 _PROMISE_STEMS = [
-    "garant", "urcite", "hned", "okamzit", "celu sum", "plnu sum", "cele peniaze",
+    "garant", "urcite", "hned", "ihned", "okamzit", "coskoro", "rychlo", "v najblizsich dnoch",
+    "do zajtra", "celu sum", "plnu sum", "cele peniaze",
     "kompenz", "zlav", "zadarmo", "bezplatn", "odskodn", "darcek", "€", "eur",
 ]
 _PROMISE_PATTERNS: dict[str, re.Pattern[str]] = {
