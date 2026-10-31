@@ -110,6 +110,27 @@ def test_respond_uses_generated_body(monkeypatch, fake_llm, llm_on, email, subje
     assert result.text == "\n\n".join([TEMPLATES["greeting"], GOOD_COMPLAINT, TEMPLATES["signature"]])
 
 
+def test_category_override_skips_classify_and_records_generation(
+    monkeypatch, fake_llm, llm_on, email, subject
+):
+    def no_classify(*args):
+        raise AssertionError("classify() must not run with a category override")
+
+    monkeypatch.setattr(responder, "classify", no_classify)
+    fake_llm(GOOD_COMPLAINT)
+    result = respond(subject(13), email(13), category=Category.COMPLAINT, kind="damaged")
+    gen = result.generation
+    assert gen is not None
+    assert (result.reply_source, gen.action, gen.attempts) == ("generated", "complaint", 1)
+    assert (gen.template, gen.generated) == (COMPLAINT_TEMPLATE, GOOD_COMPLAINT)
+
+
+def test_kind_override_routes_missing_item(monkeypatch, llm_on, email, subject):
+    monkeypatch.setattr(responder, "classify", lambda *args: pytest.fail("classify() ran"))
+    result = respond(subject(13), email(13), category=Category.COMPLAINT, kind="missing_item")
+    assert (result.reason, result.generation) == ("missing item", None)  # fixed template, no LLM
+
+
 def test_generated_colleague_promise_reaches_the_agent(monkeypatch, fake_llm, llm_on, email, subject):
     with_colleague = GOOD_COMPLAINT + " S chýbajúcim balením ti pomôže kolega."
     fake_llm(with_colleague)

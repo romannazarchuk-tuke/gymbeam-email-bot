@@ -94,6 +94,15 @@ FAQ_SYSTEM_PROMPT = (
 )
 
 
+class Generation(BaseModel):
+    """What a reply body was built from (read by evaluate_replies.py)."""
+    action: str
+    facts: list[str]
+    template: str
+    generated: str | None = None  # the body that passed the validator
+    attempts: int = 0  # 0 = generation off
+
+
 class BotResult(BaseModel):
     kind: Literal["customer_reply", "agent_message"]
     text: str  # the reply for the customer, or the system line for a CC agent
@@ -104,6 +113,7 @@ class BotResult(BaseModel):
     reply_source: Literal["generated", "template"] | None = None  # None for agent messages
     validator_reasons: list[str] = Field(default_factory=list)  # why generated bodies were rejected
     needs_human: bool = True  # False only for spam that is archived automatically
+    generation: Generation | None = None  # None for fixed-template replies and agent messages
 
 
 @lru_cache(maxsize=1)
@@ -139,6 +149,7 @@ def _reply(
     add_health_note: bool = True,
     reply_source: Literal["generated", "template"] = "template",
     validator_reasons: list[str] | None = None,
+    generation: Generation | None = None,
 ) -> BotResult:
     """Greeting + optional calming phrase + body + optional health sentence + signature."""
     parts = [TEMPLATES["greeting"]]
@@ -159,6 +170,7 @@ def _reply(
         agent_note=agent_note,
         reply_source=reply_source,
         validator_reasons=validator_reasons or [],
+        generation=generation,
     )
 
 
@@ -167,11 +179,13 @@ def _body(
 ) -> dict:
     """_reply() kwargs: the generated body if it passed the validator, otherwise the template.
     gen_email None = generation off (rules-only, --no-generate or no LLM configured)."""
+    generation = Generation(action=action, facts=facts, template="\n".join(template))
     if gen_email is None:
-        return {"body": template}
-    gen = generate_body(gen_email, action, facts, flags.order_numbers, flags.angry, "\n".join(template))
+        return {"body": template, "generation": generation}
+    gen = generate_body(gen_email, action, facts, flags.order_numbers, flags.angry, generation.template)
+    generation.generated, generation.attempts = gen.body, gen.attempts
     body = [gen.body] if gen.body is not None else template
-    return {"body": body, "reply_source": gen.used, "validator_reasons": gen.reasons}
+    return {"body": body, "reply_source": gen.used, "validator_reasons": gen.reasons, "generation": generation}
 
 
 def _order_ref(flags: Flags) -> str:
@@ -314,19 +328,28 @@ def _non_customer(category: Category, flags: Flags, kind: str | None) -> BotResu
     return _agent(NON_CUSTOMER_MESSAGES.get(kind, NON_CUSTOMER_MESSAGES["other"]), category, flags)
 
 
-def respond(subject: str, text: str, use_llm: bool = True, generate: bool = True) -> BotResult:
+def respond(
+    subject: str,
+    text: str,
+    use_llm: bool = True,
+    generate: bool = True,
+    category: Category | None = None,
+    kind: str | None = None,
+) -> BotResult:
+    """category (and kind) given -> classify() is skipped; evaluate_replies.py reuses the CSV labels."""
     full = f"{subject}\n{text}"
     flags = compute_flags(full)
     if flags.legal:
         return _agent("ESCALATION (legal)", None, flags)
 
-    classified = classify(subject, text, use_llm)
-    category = classified.category
     if category is None:
-        reason = f"unclassified: {classified.reason}"
-        if classified.llm_error:
-            reason += f" (llm: {classified.llm_error})"
-        return _agent(reason, None, flags)
+        classified = classify(subject, text, use_llm)
+        category, kind = classified.category, classified.kind
+        if category is None:
+            reason = f"unclassified: {classified.reason}"
+            if classified.llm_error:
+                reason += f" (llm: {classified.llm_error})"
+            return _agent(reason, None, flags)
 
     normalized = normalize(full)
     gen_email = full if use_llm and generate and settings.llm_enabled else None
@@ -335,7 +358,7 @@ def respond(subject: str, text: str, use_llm: bool = True, generate: bool = True
     if category is Category.RETURN_REFUND:
         return _return_refund(category, flags, normalized, gen_email)
     if category is Category.COMPLAINT:
-        return _complaint(category, flags, normalized, gen_email, classified.kind)
+        return _complaint(category, flags, normalized, gen_email, kind)
     if category is Category.PRODUCT_QUESTION:
         if flags.health:
             reply = _body([TEMPLATES["health_reply"]], "health", [], flags, gen_email)
@@ -350,4 +373,4 @@ def respond(subject: str, text: str, use_llm: bool = True, generate: bool = True
         return _agent("order status - no order-status API", category, flags)
     if category is Category.ORDER_MODIFICATION:
         return _agent("order modification - no modification API", category, flags)
-    return _non_customer(category, flags, classified.kind)
+    return _non_customer(category, flags, kind)
