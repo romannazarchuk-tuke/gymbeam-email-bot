@@ -207,3 +207,52 @@ def test_ai_note_on_an_unclassified_llm_result(monkeypatch, email, subject):
     monkeypatch.setattr(responder, "classify", lambda *args: Classified(None, "llm", "two intents"))
     result = respond(subject(SPAM_ID), email(SPAM_ID))
     assert result.kind == "agent_message" and result.ai_note == "two intents"
+
+
+# --- angry by the LLM, gibberish -----------------------------------------------------
+
+S034 = (  # stress email: angry without CAPS or "!!", the regex misses it
+    "Ste úplne neschopní, toto je naposledy čo u vás nakupujem. Tovar mi prišiel poškodený a nikto mi "
+    "neodpisuje. obj. 64285"
+)
+
+
+def test_llm_angry_adds_the_calming_phrase(monkeypatch):
+    monkeypatch.setattr(
+        responder, "classify",
+        lambda *args: Classified(Category.COMPLAINT, "llm", "forced", kind="damaged", angry=True),
+    )
+    result = respond("", S034, use_llm=True, generate=False)
+    assert result.text.startswith(f"{TEMPLATES['greeting']}\n\n{TEMPLATES['calming']}\n\n")
+
+
+def test_rules_only_keeps_the_regex_angry_flag(email, subject):
+    result = respond("", S034, use_llm=False)  # the real keyword classifier, no LLM angry label
+    assert result.kind == "customer_reply"
+    assert TEMPLATES["calming"] not in result.text
+
+
+def test_angry_override_for_csv_labels():
+    result = respond("", S034, category=Category.COMPLAINT, kind="damaged", angry=True, generate=False)
+    assert TEMPLATES["calming"] in result.text
+
+
+@pytest.mark.parametrize("text", ["asdf", "💪"])
+def test_gibberish_with_kind_other_goes_to_a_human(monkeypatch, text):
+    force(monkeypatch, Category.NON_CUSTOMER, "other")
+    result = respond("", text)
+    assert (result.kind, result.needs_human) == ("agent_message", True)
+
+
+def test_classifier_prompt_has_angry_and_gibberish_rules():
+    from src.classifier import PROMPT_VERSION, SYSTEM_PROMPT
+    from src.schemas import ANGRY_DEFINITION
+
+    assert PROMPT_VERSION == "classify-v3"
+    assert f"angry: {ANGRY_DEFINITION}" in SYSTEM_PROMPT
+    assert "mild disappointment or a polite complaint is NOT angry" in ANGRY_DEFINITION
+    assert "Gibberish, a single emoji or an empty email is always other" in SYSTEM_PROMPT
+
+
+def test_classification_angry_defaults_to_false():
+    assert Classification(category=Category.ORDER_STATUS, language="sk", reason="x").angry is False

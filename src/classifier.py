@@ -6,17 +6,20 @@ from typing import Literal, NamedTuple
 from src.config import settings
 from src.extract import has_cancel_request, normalize
 from src.llm import LLMResult, chat_json, wrap_untrusted
-from src.schemas import Classification
+from src.schemas import ANGRY_DEFINITION, Classification
 from src.taxonomy import DEFINITIONS, TIE_BREAK_RULES, Category
 
-PROMPT_VERSION = "classify-v2"
+PROMPT_VERSION = "classify-v3"
 # The allowed kinds per category are enforced by Classification's validator (src/schemas.py).
 KIND_DEFINITIONS: dict[Category, dict[str, str]] = {
     Category.NON_CUSTOMER: {
         "spam_or_scam": "spam, phishing, lotteries, fake prizes, scams or unrelated advertising.",
         "partnership": "a business offer: cooperation, influencer or affiliate deal, wholesale, reselling.",
         "sponsorship_or_event": "a request for sponsorship, donation, charity support or an event partner.",
-        "other": "any other email that is not from a customer.",
+        "other": (
+            "any other email that is not from a customer. Gibberish, a single emoji or an empty email is "
+            "always other (a human looks at it), never spam_or_scam."
+        ),
     },
     Category.COMPLAINT: {
         "damaged": "goods arrived broken, torn, spilled or otherwise damaged.",
@@ -42,6 +45,7 @@ SYSTEM_PROMPT = (
         for category, kinds in KIND_DEFINITIONS.items()
     )
     + "\n\nAlso give the language of the email and a short reason in English (max 20 words)."
+    + f"\nangry: {ANGRY_DEFINITION}"
 )
 
 # Keyword stems on normalized text (lowercase, no diacritics).
@@ -97,6 +101,7 @@ class Classified(NamedTuple):
     language: str = ""  # only the LLM detects the language
     llm_error: str | None = None  # set when the LLM was tried and failed
     kind: str | None = None  # only the LLM labels the kind (non_customer and complaint)
+    angry: bool = False  # only the LLM; the regex flag lives in guardrails.Flags
 
 
 def _email_block(subject: str, text: str) -> str:
@@ -141,7 +146,7 @@ def classify(subject: str, text: str, use_llm: bool = True) -> Classified:
         result = classify_llm(subject, text)
         if isinstance(result.data, Classification):
             data = result.data
-            return Classified(data.category, "llm", data.reason, data.language, kind=data.kind)
+            return Classified(data.category, "llm", data.reason, data.language, kind=data.kind, angry=data.angry)
         llm_error = result.error
 
     category, reason = _match_rules(subject, text)

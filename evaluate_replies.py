@@ -42,6 +42,11 @@ REVIEWER_COLUMNS = ["reviewer_ok", "reviewer_note"]
 CATEGORIES = {category.value for category in Category}
 
 
+def _angry(email) -> bool:
+    """angry_flag from the CSV (regex OR LLM); classify() does not run, so the LLM's label comes from here."""
+    return str(getattr(email, "angry_flag", "")) == "True"
+
+
 def _llm_unavailable(result) -> bool:
     texts = [*result.validator_reasons, result.reason]
     return any("llm_unavailable" in text for text in texts)
@@ -150,7 +155,9 @@ def regenerate(evaluated: pd.DataFrame, emails: pd.DataFrame, ids: list[int], mo
     for n, email_id in enumerate(ids):
         email = by_id[email_id]
         category = Category(email.category)
-        result = respond(email.subject, email.email_text, category=category, kind=email.kind or None)
+        result = respond(
+            email.subject, email.email_text, category=category, kind=email.kind or None, angry=_angry(email)
+        )
         old = rows[position[email_id]]
         if _llm_unavailable(result):
             print(f"id={email_id}: LLM unavailable, row unchanged")
@@ -188,7 +195,8 @@ def run_full(emails: pd.DataFrame, limit: int | None, overwrite: bool = False) -
             continue
         category = Category(email.category)
         result = respond(
-            email.subject, email.email_text, category=category, kind=email.kind or None
+            email.subject, email.email_text, category=category, kind=email.kind or None,
+            angry=_angry(email),
         )
 
         if _llm_unavailable(result):

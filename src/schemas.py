@@ -12,6 +12,11 @@ Kind = Literal[
 ]
 NON_CUSTOMER_KINDS = ("spam_or_scam", "partnership", "sponsorship_or_event", "other")
 COMPLAINT_KINDS = ("damaged", "wrong_item", "missing_item", "expired_or_defective", "process_question")
+# One source for the prompt and the schema. Narrow on purpose: the calming phrase is for real anger.
+ANGRY_DEFINITION = (
+    "true if the customer is clearly angry, upset or insulting (e.g. insults, threats to leave, strong "
+    "frustration); mild disappointment or a polite complaint is NOT angry."
+)
 _KINDS_BY_CATEGORY = {Category.NON_CUSTOMER: NON_CUSTOMER_KINDS, Category.COMPLAINT: COMPLAINT_KINDS}
 
 
@@ -20,6 +25,7 @@ class Classification(BaseModel):
     kind: Kind | None = None
     language: Literal["sk", "cs", "en", "de", "other"]
     reason: str = Field(max_length=250, description="Why this category, in English, max 20 words.")
+    angry: bool = Field(default=False, description=ANGRY_DEFINITION)
 
     @model_validator(mode="after")
     def kind_fits_category(self) -> "Classification":

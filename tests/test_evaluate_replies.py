@@ -65,9 +65,11 @@ class FakeRespond:
     def __init__(self, body: str):
         self.body = body
         self.subjects: list[str] = []
+        self.angry: list[bool] = []
 
-    def __call__(self, subject, text, category=None, kind=None):
+    def __call__(self, subject, text, category=None, kind=None, angry=False):
         self.subjects.append(subject)
+        self.angry.append(angry)
         gen = Generation(action="return", facts=[], template=RETURN_BODY, generated=self.body, attempts=1)
         return BotResult(kind="customer_reply", text=f"Ahoj,\n\n{self.body}\n\nTím zákazníckej podpory", body=self.body,
                          category=category.value, reason="return instructions",
@@ -110,6 +112,15 @@ def test_ids_refuses_unknown_ids(monkeypatch, emails):
     monkeypatch.setattr(ev, "respond", lambda *a, **k: pytest.fail("respond() ran"))
     with pytest.raises(SystemExit, match="ids not in"):
         ev.regenerate(table(row(33)), emails, [33, 999], MODEL)
+
+
+def test_ids_pass_the_csv_angry_flag(monkeypatch, emails):
+    # classify() does not run with the CSV labels, so the LLM's angry label must come from the CSV.
+    emails["angry_flag"] = [False, True, False]  # id 33 angry (e.g. only by the LLM)
+    fake = FakeRespond("Nové telo.")
+    monkeypatch.setattr(ev, "respond", fake)
+    ev.regenerate(table(row(33), row(12, category="order_cancellation")), emails, [33, 12], MODEL)
+    assert fake.angry == [True, False]
 
 
 def test_main_ids_updates_the_csv_in_place(monkeypatch, tmp_path, emails):

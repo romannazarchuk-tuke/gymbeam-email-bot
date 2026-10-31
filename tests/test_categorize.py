@@ -58,3 +58,14 @@ def test_locked_output_is_saved_to_a_timestamped_file(paths, monkeypatch):
     [saved] = paths.OUTPUT_PATH.parent.glob("emails_categorized.2*.csv")
     assert len(pd.read_csv(saved)) == 3
     assert not paths.OUTPUT_PATH.exists()
+
+
+@pytest.mark.parametrize("llm_angry, expected", [(True, True), (False, False)])
+def test_angry_flag_is_regex_or_llm(monkeypatch, llm_angry, expected):
+    calm = "Dobrý deň, kedy príde moja objednávka 45892?"  # the regex finds no anger
+    monkeypatch.setattr(
+        categorize, "classify",
+        lambda *args: classifier.Classified(classifier.Category.ORDER_STATUS, "llm", "x", angry=llm_angry),
+    )
+    row = pd.Series({"id": 1, "subject": "", "email_text": calm})
+    assert categorize.label_email(row)["angry_flag"] is expected

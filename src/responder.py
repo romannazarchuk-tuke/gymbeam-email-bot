@@ -374,8 +374,10 @@ def respond(
     generate: bool = True,
     category: Category | None = None,
     kind: str | None = None,
+    angry: bool = False,
 ) -> BotResult:
-    """category (and kind) given -> classify() is skipped; evaluate_replies.py reuses the CSV labels."""
+    """category (and kind) given -> classify() is skipped; evaluate_replies.py reuses the CSV labels.
+    angry: the LLM's angry label from that CSV (with an override no classify() runs to give it)."""
     full = f"{subject}\n{text}"
     flags = compute_flags(full)
     if flags.legal:
@@ -384,7 +386,7 @@ def respond(
     ai_note = None
     if category is None:
         classified = classify(subject, text, use_llm)
-        category, kind = classified.category, classified.kind
+        category, kind, angry = classified.category, classified.kind, classified.angry
         if classified.source == "llm":  # only the LLM's own reason; rules give a keyword
             ai_note = classified.reason
         if category is None:
@@ -395,6 +397,9 @@ def respond(
             result.ai_note = ai_note
             return result
 
+    # Regex OR LLM: one source is enough for the calming phrase (the safe direction).
+    if angry and not flags.angry:
+        flags = flags.model_copy(update={"angry": True})
     result = _route(category, kind, flags, subject, text, use_llm, generate)
     result.ai_note = ai_note  # attached after every decision was made
     return result
