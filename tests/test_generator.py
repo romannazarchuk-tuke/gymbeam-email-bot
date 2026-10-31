@@ -206,6 +206,8 @@ def test_angry_customer_gets_calming_phrase_from_code(monkeypatch, fake_llm, llm
     system = fake.calls[0][0]
     assert f"The reply already starts with: '{TEMPLATES['calming']}'." in system
     assert "Do not add any more empathy or apology." in system
+    # The regret rule yields to the calming phrase instead of conflicting with it.
+    assert "AND the reply does not already start with a calming phrase. If it does, write no regret or apology at all." in system
 
 
 def test_calm_customer_prompt_has_no_calming_phrase(monkeypatch, fake_llm, llm_on, email, subject):
