@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, create_model
 
 from src.classifier import classify
 from src.config import settings
-from src.extract import cancel_negated, has_cancel_request, normalize
+from src.extract import cancel_negated, has_cancel_request, is_marked_order_number, normalize
 from src.faq import FaqEntry, load_faq
 from src.generator import generate_body
 from src.guardrails import Flags, compute_flags
@@ -267,6 +267,8 @@ def _cancellation(category: Category, flags: Flags, normalized: str, gen_email: 
         return _reply([TEMPLATES["ask_order_number"]], category, "no order number", flags)
     if len(flags.order_numbers) > 1:
         return _agent("several order numbers - which one to cancel?", category, flags)
+    if not is_marked_order_number(normalized, flags.order_numbers[0]):
+        return _agent("order number not marked as an order - needs a human", category, flags)
     if _CHANGE_RE.search(normalized):
         return _agent("cancel or change? needs a human", category, flags)
     # Second key for the only side effect: the LLM label alone never cancels an order.

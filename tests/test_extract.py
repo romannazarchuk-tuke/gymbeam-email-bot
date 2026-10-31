@@ -1,6 +1,7 @@
 import pytest
 
-from src.extract import find_order_numbers, normalize
+import src.responder as responder
+from src.extract import find_order_numbers, is_marked_order_number, normalize
 
 
 def test_normalize_lowercases_and_strips_diacritics():
@@ -36,3 +37,38 @@ def test_units_after_number_are_excluded(text):
 @pytest.mark.parametrize("text", ["123456", "1234", "obj. 1234567"])
 def test_only_standalone_five_digit_numbers(text):
     assert find_order_numbers(text) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Hlavná 1, 04001 Košice", "Cena 45892 Kč", "45892 CZK", "€ 45892", "EUR 45892", "$45892",
+     "45892$", "kc 45892"],
+)
+def test_postal_codes_and_currency_amounts_are_not_order_numbers(text):
+    assert find_order_numbers(text) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["objednávka 45892", "Obj. 45892", "obj 45892", "objednávku č. 45892", "č. 45892", "#45892",
+     "order 45892", "objednávky omylom, 66481 a 45892", "Objednávka je jeho, 45892"],
+)
+def test_marked_order_numbers(text):
+    assert is_marked_order_number(text, "45892")
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Zrušte 45892", "45892 objednávka", "Volajte na 45892", "objednávka bola zaplatená včera ráno okolo 45892"],
+)
+def test_unmarked_numbers(text):
+    assert not is_marked_order_number(text, "45892")
+
+
+def test_unmarked_cancel_escalates(monkeypatch):
+    calls = []
+    monkeypatch.setattr(responder, "cancel_order", calls.append)
+    result = responder.respond("", "Zrušte prosím 45892", use_llm=False)
+    assert result.category == "order_cancellation"
+    assert result.reason == "order number not marked as an order - needs a human"
+    assert calls == []

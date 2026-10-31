@@ -7,8 +7,13 @@ _NUMBER_RE = re.compile(r"(?<!\d)(\d{5})(?!\d)")
 # A 5-digit number followed by a unit or amount word is a quantity, not an order number
 # ("10000 návštevníkov", "50000 EUR", "15000 followerov"). Stems cover the inflections.
 _UNIT_AFTER_RE = re.compile(
-    r"\s*(?:€|(?:eur|kg|g|ks|ludi|navstevnik\w*|follower\w*|odberatel\w*)\b)"
+    r"\s*(?:€|\$|(?:eur|czk|kc|kg|g|ks|ludi|navstevnik\w*|follower\w*|odberatel\w*)\b)"
 )
+# A currency right before the number is an amount too ("€ 45892", "CZK 45892"). "Kč" normalizes to "kc".
+_CURRENCY_BEFORE_RE = re.compile(r"(?:€|\$|\b(?:eur|czk|kc))\s*$")
+# For cancellation the number must be marked as an order: obj., objednávka, č., # or "order",
+# followed by at most 3 words ("objednávka č. 45892", "obj 63847", "objednávky omylom, 66481 a 66482").
+_ORDER_MARKER_RE = re.compile(r"(?:\bobj\w*|\bc\.|#|\border\w*)\W*(?:\w+\W+){0,3}$")
 
 # Sentence ends: . ! ? and line breaks, but not the dot of "obj." / "č." / "čís." (normalized "c.", "cis."),
 # otherwise "Nechcem obj. 45892 zrušiť" would separate the negation from the cancel word.
@@ -47,12 +52,27 @@ def has_cancel_request(normalized: str) -> bool:
 
 
 def find_order_numbers(text: str) -> list[str]:
-    """Standalone 5-digit numbers that are not amounts, de-duplicated, in order of appearance."""
+    """Standalone 5-digit numbers that are not amounts, de-duplicated, in order of appearance.
+    Numbers starting with 0 are skipped: postal codes ("040 01" written as "04001"), not orders."""
     normalized = normalize(text)
     numbers: list[str] = []
     for match in _NUMBER_RE.finditer(normalized):
+        if match.group(1).startswith("0"):
+            continue
         if _UNIT_AFTER_RE.match(normalized, match.end()):
+            continue
+        if _CURRENCY_BEFORE_RE.search(normalized, 0, match.start()):
             continue
         if match.group(1) not in numbers:
             numbers.append(match.group(1))
     return numbers
+
+
+def is_marked_order_number(text: str, number: str) -> bool:
+    """Some occurrence of `number` follows an order marker within a few words."""
+    normalized = normalize(text)
+    return any(
+        _ORDER_MARKER_RE.search(normalized, 0, match.start())
+        for match in _NUMBER_RE.finditer(normalized)
+        if match.group(1) == number
+    )
