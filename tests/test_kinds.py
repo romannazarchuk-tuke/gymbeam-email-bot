@@ -141,3 +141,49 @@ def test_chatbot_prints_system_message_for_archived_spam(monkeypatch, email, sub
     assert chatbot.format_result(respond(subject(SPAM_ID), email(SPAM_ID))).startswith("[SYSTÉMOVÁ SPRÁVA] ")
     force(monkeypatch, Category.NON_CUSTOMER, "partnership")
     assert chatbot.format_result(respond(subject(SPAM_ID), email(SPAM_ID))).startswith("[SPRÁVA PRE CC AGENTA] ")
+
+
+# --- AI note (chatbot output only) -----------------------------------------------
+
+def test_ai_note_under_an_agent_message(monkeypatch, email, subject):
+    force(monkeypatch, Category.NON_CUSTOMER, "partnership")  # Classified(..., "llm", "forced")
+    result = respond(subject(SPAM_ID), email(SPAM_ID))
+    out = chatbot.format_result(result)
+    assert out == f"[SPRÁVA PRE CC AGENTA] {result.text}\nAI note: forced"
+    assert "forced" not in result.text and result.agent_note is None  # never part of the decision output
+
+
+def test_ai_note_under_the_agent_line_of_a_customer_reply(monkeypatch, email, subject):
+    force(monkeypatch, Category.COMPLAINT, "missing_item")
+    result = respond(subject(13), email(13))
+    assert result.agent_note == "missing item - check the shipment"
+    assert chatbot.format_result(result).endswith("[SPRÁVA PRE CC AGENTA] reason: missing item - check the shipment"
+                                                  " | category: complaint | order: 59643\nAI note: forced")
+
+
+def test_no_ai_note_without_an_agent_line(monkeypatch, email, subject):
+    force(monkeypatch, Category.COMPLAINT, "damaged")
+    result = respond(subject(24), email(24), use_llm=False)  # complaint instructions, no agent_note
+    assert result.agent_note is None
+    assert "AI note" not in chatbot.format_result(result)
+
+
+def test_no_ai_note_from_rules(monkeypatch, email, subject):
+    # The real classify(): rules-only and an LLM failure both end in the keyword rules.
+    assert respond(subject(SPAM_ID), email(SPAM_ID), use_llm=False).ai_note is None
+    monkeypatch.setattr(responder, "classify", lambda *args: Classified(None, "rules", "rules: no keyword matched",
+                                                                         llm_error="llm_unavailable: x"))
+    assert respond(subject(SPAM_ID), email(SPAM_ID)).ai_note is None
+
+
+def test_no_ai_note_with_a_category_override(monkeypatch, email, subject):
+    monkeypatch.setattr(responder, "classify", lambda *args: pytest.fail("classify() ran"))
+    result = respond(subject(SPAM_ID), email(SPAM_ID), category=Category.NON_CUSTOMER, kind="partnership")
+    assert result.ai_note is None
+    assert "AI note" not in chatbot.format_result(result)
+
+
+def test_ai_note_on_an_unclassified_llm_result(monkeypatch, email, subject):
+    monkeypatch.setattr(responder, "classify", lambda *args: Classified(None, "llm", "two intents"))
+    result = respond(subject(SPAM_ID), email(SPAM_ID))
+    assert result.kind == "agent_message" and result.ai_note == "two intents"

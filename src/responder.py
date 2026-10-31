@@ -126,6 +126,8 @@ class BotResult(BaseModel):
     validator_reasons: list[str] = Field(default_factory=list)  # why generated bodies were rejected
     needs_human: bool = True  # False only for spam that is archived automatically
     generation: Generation | None = None  # None for fixed-template replies and agent messages
+    # The LLM classifier's reason, shown to the CC agent by chatbot.py only. Never read by any decision.
+    ai_note: str | None = None
 
 
 @lru_cache(maxsize=1)
@@ -368,15 +370,29 @@ def respond(
     if flags.legal:
         return _agent("ESCALATION (legal)", None, flags)
 
+    ai_note = None
     if category is None:
         classified = classify(subject, text, use_llm)
         category, kind = classified.category, classified.kind
+        if classified.source == "llm":  # only the LLM's own reason; rules give a keyword
+            ai_note = classified.reason
         if category is None:
             reason = f"unclassified: {classified.reason}"
             if classified.llm_error:
                 reason += f" (llm: {classified.llm_error})"
-            return _agent(reason, None, flags)
+            result = _agent(reason, None, flags)
+            result.ai_note = ai_note
+            return result
 
+    result = _route(category, kind, flags, subject, text, use_llm, generate)
+    result.ai_note = ai_note  # attached after every decision was made
+    return result
+
+
+def _route(
+    category: Category, kind: str | None, flags: Flags, subject: str, text: str, use_llm: bool, generate: bool
+) -> BotResult:
+    full = f"{subject}\n{text}"
     normalized = normalize(full)
     gen_email = full if use_llm and generate and settings.llm_enabled else None
     if category is Category.ORDER_CANCELLATION:

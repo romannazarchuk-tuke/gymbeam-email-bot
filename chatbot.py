@@ -16,14 +16,19 @@ EXIT_WORD = "exit"
 def format_result(result: BotResult) -> str:
     if result.kind == "agent_message":
         label = "[SPRÁVA PRE CC AGENTA]" if result.needs_human else "[SYSTÉMOVÁ SPRÁVA]"
-        return f"{label} {result.text}"
+        return f"{label} {result.text}" + _ai_note(result)
     out = f"[ODPOVEĎ PRE ZÁKAZNÍKA]\n{result.text}\n\nreply_source: {result.reply_source}"
     if result.validator_reasons:
         out += f" (rejected: {', '.join(result.validator_reasons)})"
     if result.agent_note:
         note = agent_line(result.agent_note, result.category, result.order_numbers)
-        out += f"\n\n[SPRÁVA PRE CC AGENTA] {note}"
+        out += f"\n\n[SPRÁVA PRE CC AGENTA] {note}" + _ai_note(result)
     return out
+
+
+def _ai_note(result: BotResult) -> str:
+    """The LLM classifier's reason under the agent line (output only)."""
+    return f"\nAI note: {result.ai_note}" if result.ai_note else ""
 
 
 def read_email() -> str | None:
