@@ -53,6 +53,12 @@ class FakeResponse:
         return self._body
 
 
+def test_real_requests_are_blocked_in_tests():
+    # conftest: a configured URL alone must never lead to a real request
+    with pytest.raises(RuntimeError, match="network call in a test"):
+        requests.post("https://example.com")
+
+
 @pytest.fixture
 def api(monkeypatch):
     """Configures the API and replaces requests.post. Set api.response or api.exception."""
