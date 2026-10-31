@@ -53,6 +53,14 @@ _PROMISE_PATTERNS: dict[str, re.Pattern[str]] = {
     stem: re.compile(re.escape(stem) if stem == "€" else r"\b" + stem.replace(" ", r"\s+"))
     for stem in _PROMISE_STEMS
 }
+# Refusals the code never decides ("S objednaním kuriéra ti nevieme pomôcť", id 33): allowed only
+# for actions whose refusal the code decided, or when the same stem is in the facts.
+_REFUSAL_STEMS = ["nevieme", "nemozeme", "nie je mozne", "neda sa"]
+_REFUSAL_PATTERNS: dict[str, re.Pattern[str]] = {
+    stem: re.compile(r"\b" + stem.replace(" ", r"\s+")) for stem in _REFUSAL_STEMS
+}
+# not_cancellable: the API said no. health: the assignment says we never advise on health.
+_REFUSAL_ACTIONS = ("not_cancellable", "health")
 # Meaning of a non-cancellable status (src/orders_api.STATUS_SK), matched on normalized text.
 _STATUS_STEMS = ["odoslan", "dorucen", "prevzat"]
 # "€" and "eur" are one group: the refund amount from the API comes as the facts ["45,99", "€"].
@@ -133,6 +141,18 @@ def _promises(normalized_body: str, facts: list[str]) -> list[str]:
     return reasons
 
 
+def _refusals(normalized_body: str, action: str, facts: list[str]) -> list[str]:
+    """Refusal stems in the body that neither the action nor the facts back."""
+    if action in _REFUSAL_ACTIONS:
+        return []
+    flat_facts = normalize(" ".join(facts))
+    return [
+        f"refusal:{stem}"
+        for stem, pattern in _REFUSAL_PATTERNS.items()
+        if pattern.search(normalized_body) and not pattern.search(flat_facts)
+    ]
+
+
 def _copied_from_email(body: str, email_text: str, facts: list[str]) -> bool:
     """True if the body repeats 30+ characters of the email (facts and the address excepted)."""
     flat_body, flat_email = _flat(body), _flat(email_text)
@@ -160,6 +180,7 @@ def validate_body(
     reasons += _required(body, action, facts, order_numbers)
     reasons += _invented(body, action, facts, order_numbers)
     reasons += _promises(normalized, facts)
+    reasons += _refusals(normalized, action, facts)
 
     if action == "health":
         if re.search(r"\d", body):

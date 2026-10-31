@@ -277,6 +277,40 @@ def test_eur_without_euro_sign_is_missing_euro():
     assert check("cancelled", body, facts=["45,99", "€"]) == ["missing:€"]
 
 
+# --- refusals ----------------------------------------------------------------
+
+def test_unbacked_refusal_id_33():
+    # The rejected sentence of dataset id 33: the customer asked for a courier pickup.
+    body = GOOD["return"][0] + " S objednaním kuriéra ti nevieme pomôcť."
+    assert check("return", body) == ["refusal:nevieme"]
+
+
+@pytest.mark.parametrize(
+    "sentence, stem",
+    [
+        ("Kuriéra ti nevieme objednať.", "nevieme"),
+        ("Kuriéra ti nemôžeme objednať.", "nemozeme"),
+        ("Objednať kuriéra nie je  možné.", "nie je mozne"),
+        ("Kuriéra objednať nedá sa.", "neda sa"),
+        ("Kuriera ti nemozeme objednat.", "nemozeme"),  # no diacritics
+    ],
+)
+def test_unbacked_refusal(sentence, stem):
+    assert check("return", GOOD["return"][0] + " " + sentence) == [f"refusal:{stem}"]
+
+
+def test_refusal_backed_by_faq_fact():
+    facts = ["Počas sviatkov rýchle odoslanie garantovať nevieme."]
+    body = "Cez sviatky ti rýchle odoslanie garantovať nevieme, balík pošleme, ako to pôjde."
+    assert validate_body(body, "faq", facts, [], EMAIL) == []
+
+
+def test_refusal_allowed_when_not_cancellable():
+    body = GOOD["not_cancellable"][0].replace("už zrušiť nevieme", "už nemôžeme zrušiť")
+    assert check("not_cancellable", body) == []
+    assert check("not_cancellable") == []  # GOOD body says "nevieme"
+
+
 # --- health ------------------------------------------------------------------
 
 def test_health_digit():
