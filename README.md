@@ -7,7 +7,7 @@
 - Kód rozhoduje o akcii a faktoch, LLM iba formuluje telo odpovede a každé telo kontroluje deterministický validator.
 - Evaluácia (`data/reply_eval.csv`): **115** odpovedí pre zákazníka: **89** vygenerovaných a schválených validatorom, **1** návrat k šablóne, **25** šablón zámerne; ručne som skontroloval 15 odpovedí, **12** je v poriadku.
 - `pytest -q` → **301 passed** (bez siete a bez LLM).
-- Spustenie bez LLM jedným príkazom: `pip install -r requirements.txt && python chatbot.py --rules-only`.
+- Spustenie bez LLM: `pip install -r requirements.txt`, potom `python chatbot.py --rules-only`.
 
 Výstupy podľa zadania: `emails_categorized.csv`, `analysis.ipynb`, `flow_diagrams.png` / `flow_diagrams.pdf`, `chatbot.py`, tento README, `requirements.txt`.
 
@@ -290,7 +290,7 @@ Kompromisy, ktoré som prijal:
 
 ## Ako spustiť
 
-Python 3.11+.
+Testované na Pythone 3.14, požiadavka 3.11+.
 
 ```
 python -m venv .venv
