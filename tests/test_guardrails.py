@@ -83,6 +83,19 @@ def test_health_not_flagged(email):
     assert not health_flag(email(4))
 
 
+@pytest.mark.parametrize(
+    "text",
+    ["Mám cukrovku", "Som tehotná", "tehotnej žene", "beriem lieky", "užívam liek na štítnu žľazu",
+     "počas kojenia", "mám vysoký tlak"],
+)
+def test_health_more_stems(text):
+    assert health_flag(text)
+
+
+def test_health_tlak_only_as_whole_word():
+    assert not health_flag("tlaku sa nebojím")
+
+
 def test_compute_flags(email):
     flags = compute_flags(email(45))
     assert flags.legal and flags.angry and not flags.health

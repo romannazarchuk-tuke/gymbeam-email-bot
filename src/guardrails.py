@@ -40,6 +40,7 @@ _HEALTH_RE = re.compile(
     r"|\bkombinov\w*|\bbezpecn\w*|\blekar\w*|\bdiabeti\w*|\bceliaki\w*"
     r"|\balergi\w*|\balergick\w*|\bintoleranc\w*|\blaktoz\w*"
     r"|\bzaludo?k\w*|\bbolest\w*"
+    r"|\bcukrovk\w*|\btehotn\w*|\bliek\w*|\bkojen\w*|\btlak\b"  # "tlak" only as a whole word
 )
 
 
