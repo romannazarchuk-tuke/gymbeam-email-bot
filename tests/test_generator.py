@@ -208,6 +208,20 @@ def test_angry_customer_gets_calming_phrase_from_code(monkeypatch, fake_llm, llm
     assert "Do not add any more empathy or apology." in system
 
 
+def test_calming_phrase_copied_by_the_model_appears_once(monkeypatch, fake_llm, llm_on, email):
+    # The exact body gemini returned for id 270 (angry expired protein bar).
+    rest = (
+        "Mrzí nás, že s proteínovou tyčinkou z objednávky 92157 nie je všetko v poriadku. Reklamáciu vybavíš "
+        f"takto: tovar pošli na adresu {RETURN_ADDRESS} a na balík napíš „Reklamácia“ a číslo objednávky 92157."
+    )
+    fake_llm(f"{TEMPLATES['calming']} {rest}")
+    force_category(monkeypatch, Category.COMPLAINT)
+    result = respond("", email(270))
+    assert result.reply_source == "generated"
+    assert result.text.count(TEMPLATES["calming"]) == 1
+    assert result.text.split("\n\n")[:3] == [TEMPLATES["greeting"], TEMPLATES["calming"], rest]
+
+
 def test_calm_customer_prompt_has_no_calming_phrase(monkeypatch, fake_llm, llm_on, email, subject):
     fake = fake_llm(GOOD_COMPLAINT)
     force_category(monkeypatch, Category.COMPLAINT)

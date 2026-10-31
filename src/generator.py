@@ -120,6 +120,9 @@ def generate_body(
                 rejected=last_rejected,
             )
         body = result.data.body_sk.strip()  # type: ignore[attr-defined]
+        # Cleanup, not a rule: the code adds the calming phrase itself, so a copy from the model is dropped.
+        if calming and body.startswith(calming):
+            body = body[len(calming):].lstrip()
         rejected = validate_body(body, action, facts, order_numbers, email_text)
         if not rejected:
             return GenResult(body=body, used="generated", reasons=reasons, attempts=attempt, rejected=last_rejected)
