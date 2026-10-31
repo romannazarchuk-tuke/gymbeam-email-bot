@@ -1,6 +1,7 @@
 import pytest
 
-from src.reply_validator import RETURN_ADDRESS, validate_body
+from src.faq import load_faq
+from src.reply_validator import RETURN_ADDRESS, _alphabet, validate_body
 from src.orders_api import STATUS_SK
 from src.responder import DONE_STATE_SK, TEMPLATES
 
@@ -405,3 +406,34 @@ def test_contains_greeting():
 def test_contains_signature():
     body = GOOD["faq"][0] + " Tím zákazníckej podpory"
     assert check("faq", body) == ["contains:Tím zákazníckej podpory"]
+
+
+# --- alphabet ------------------------------------------------------------------
+
+ID54_BODY = (  # data/reply_eval.csv id 54: Polish "ł"
+    "Mrzí nás, že tovar z objednávky 73826 prišłý poškodený. Reklamáciu vybavíš takto: tovar pošli na adresu "
+    f"{RETURN_ADDRESS} a na balík napíš „Reklamácia“ a číslo objednávky 73826."
+)
+S050_BODY = (  # data/stress_eval.csv S050: Arabic letters
+    "Tvoja objednávka 45892 bola zrušená a vrátime ti 45,99 €. S dávkovaním kapsúl omega-ساعدة ti pomôže náš kolega."
+)
+
+
+def test_alphabet_polish_letter():
+    assert "alphabet:ł" in validate_body(ID54_BODY, "complaint", [], ["73826"], "Prišiel poškodený, obj. 73826")
+
+
+def test_alphabet_arabic_letters():
+    reasons = validate_body(S050_BODY, "cancelled", ["45,99", "€"], ["45892"], "Chcem zrušiť objednávku 45892.")
+    assert [r for r in reasons if r.startswith("alphabet:")] == ["alphabet:" + "".join(sorted(set("ساعدة")))]
+
+
+@pytest.mark.parametrize("text", ["Objednávka je na ceste 💪 čoskoro", "Kedy príde balík на adresu"])
+def test_alphabet_emoji_and_cyrillic(text):
+    assert any(r.startswith("alphabet:") for r in validate_body(text, "faq", [], [], ""))
+
+
+def test_alphabet_accepts_everything_the_code_itself_sends():
+    filled = [t.format(order=ORDER, amount="45,99", state="doručená") for t in TEMPLATES.values()]
+    texts = [*filled, *(entry.answer_sk for entry in load_faq().values())]
+    assert [t for t in texts if _alphabet(t)] == []

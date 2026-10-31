@@ -65,6 +65,13 @@ _REFUSAL_ACTIONS = ("not_cancellable", "health")
 _STATUS_STEMS = ["odoslan", "dorucen", "prevzat"]
 # "€" and "eur" are one group: the refund amount from the API comes as the facts ["45,99", "€"].
 _CURRENCY = ("€", "eur")
+# Alphabet: the model sometimes mixes in foreign letters ("prišłý", id 54; Cyrillic "možном", id 203;
+# Arabic, stress S050). Letters must be Latin with Slovak/Czech diacritics; other characters must be
+# digits, whitespace or the punctuation the address, amounts and URLs use.
+_SK_CZ_LETTERS = "áäčďéěíĺľňóôŕřšťúůýž"
+_ALLOWED_LETTERS = set("abcdefghijklmnopqrstuvwxyz" + _SK_CZ_LETTERS)
+_ALLOWED_LETTERS |= {ch.upper() for ch in _ALLOWED_LETTERS}
+_ALLOWED_OTHER = set("0123456789 \t\n.,;:!?()-–—/%€„“\"'’‘…+&@#_=")
 
 
 def _numbers(text: str) -> set[str]:
@@ -153,6 +160,12 @@ def _refusals(normalized_body: str, action: str, facts: list[str]) -> list[str]:
     ]
 
 
+def _alphabet(body: str) -> list[str]:
+    """'alphabet:<chars>' with every character outside the Slovak/Czech alphabet and allowed punctuation."""
+    bad = {ch for ch in body if ch not in (_ALLOWED_LETTERS if ch.isalpha() else _ALLOWED_OTHER)}
+    return [f"alphabet:{''.join(sorted(bad))}"] if bad else []
+
+
 def _copied_from_email(body: str, email_text: str, facts: list[str]) -> bool:
     """True if the body repeats 30+ characters of the email (facts and the address excepted)."""
     flat_body, flat_email = _flat(body), _flat(email_text)
@@ -181,6 +194,7 @@ def validate_body(
     reasons += _invented(body, action, facts, order_numbers)
     reasons += _promises(normalized, facts)
     reasons += _refusals(normalized, action, facts)
+    reasons += _alphabet(body)
 
     if action == "health":
         if re.search(r"\d", body):
