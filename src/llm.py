@@ -69,6 +69,7 @@ def chat_json(
         {"role": "user", "content": user},
     ]
     last_error = ""
+    last_type = ""
 
     for attempt in range(1, max_attempts + 1):
         try:
@@ -86,7 +87,9 @@ def chat_json(
             data = schema.model_validate(extract_json(reply))
             return LLMResult(data=data, attempts=attempt)
         except (ValueError, ValidationError) as exc:  # JSONDecodeError is a ValueError
+            # The full message goes back to the model only; it may quote the reply (and so the email).
             last_error = str(exc)[:MAX_ERROR_CHARS]
+            last_type = type(exc).__name__
             messages.append({"role": "assistant", "content": reply})
             messages.append({
                 "role": "user",
@@ -94,4 +97,5 @@ def chat_json(
                 "Return only valid JSON matching the schema.",
             })
 
-    return LLMResult(error=f"classification_failed: {last_error}", attempts=max_attempts)
+    # Only the error type: this string ends up in agent lines and CSVs.
+    return LLMResult(error=f"invalid_output: {last_type}", attempts=max_attempts)
