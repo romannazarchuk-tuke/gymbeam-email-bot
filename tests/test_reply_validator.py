@@ -259,7 +259,7 @@ def test_health_dosing_word():
 
 
 def test_health_reply_template_passes():
-    # The template says "K dávkovaniu ... radiť nevieme": the word itself is the referral, not a dose.
+    # The template says "o dávkovaní ... radiť nevieme": the word itself is the referral, not a dose.
     assert check("health", TEMPLATES["health_reply"]) == []
 
 
