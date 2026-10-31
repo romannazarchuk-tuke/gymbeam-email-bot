@@ -18,6 +18,10 @@ __pycache__/
 emails_categorized.limit.csv
 data/reply_eval.limit.csv
 
+# Fallback copies written when the CSV is locked (open in Excel)
+emails_categorized.[0-9]*.csv
+data/reply_eval.[0-9]*.csv
+
 # Local-only files
 CLAUDE.md
 data/faq_sources/

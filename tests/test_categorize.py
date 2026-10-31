@@ -43,3 +43,18 @@ def test_full_run_writes_the_deliverable(paths, monkeypatch):
     run(monkeypatch)
     assert len(pd.read_csv(paths.OUTPUT_PATH)) == 3
     assert not paths.LIMIT_OUTPUT_PATH.exists()
+
+
+def test_locked_output_is_saved_to_a_timestamped_file(paths, monkeypatch):
+    original = pd.DataFrame.to_csv
+
+    def to_csv(self, path, *args, **kwargs):  # the deliverable is open in Excel
+        if Path(path) == paths.OUTPUT_PATH:
+            raise PermissionError(13, "Permission denied", str(path))
+        return original(self, path, *args, **kwargs)
+
+    monkeypatch.setattr(pd.DataFrame, "to_csv", to_csv)
+    run(monkeypatch)
+    [saved] = paths.OUTPUT_PATH.parent.glob("emails_categorized.2*.csv")
+    assert len(pd.read_csv(saved)) == 3
+    assert not paths.OUTPUT_PATH.exists()

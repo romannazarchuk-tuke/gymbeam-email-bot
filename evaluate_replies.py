@@ -15,6 +15,7 @@ from pathlib import Path
 import pandas as pd
 
 from src.config import settings
+from src.csv_output import save_csv
 from src.responder import respond
 from src.taxonomy import Category
 
@@ -128,8 +129,8 @@ def main() -> None:
             break
 
     evaluated = pd.DataFrame(rows, columns=COLUMNS)
-    evaluated.to_csv(output_path, index=False, encoding="utf-8")
-    print(f"\nSaved {output_path} ({len(evaluated)} rows)")
+    saved = save_csv(evaluated, output_path)
+    print(f"\nSaved {saved} ({len(evaluated)} rows)")
     print_summary(evaluated)
 
 

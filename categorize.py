@@ -13,6 +13,7 @@ import pandas as pd
 
 from src.classifier import classify
 from src.config import settings
+from src.csv_output import save_csv
 from src.guardrails import compute_flags
 
 EMAILS_PATH = Path("data/emails.csv")
@@ -101,8 +102,8 @@ def main() -> None:
             time.sleep(settings.LLM_REQUEST_DELAY_SECONDS)
 
     labeled = pd.DataFrame(rows).drop(columns="_llm_error")
-    labeled.to_csv(output_path, index=False, encoding="utf-8")
-    print(f"\nSaved {output_path} ({len(labeled)} rows)")
+    saved = save_csv(labeled, output_path)
+    print(f"\nSaved {saved} ({len(labeled)} rows)")
 
     print("\nCount per category:")
     print(labeled["category"].value_counts().to_string())
