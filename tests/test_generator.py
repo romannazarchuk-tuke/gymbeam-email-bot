@@ -15,6 +15,7 @@ from src.orders_api import CancelResult
 from src.reply_validator import RETURN_ADDRESS
 from src.responder import TEMPLATES, respond
 from src.taxonomy import Category
+from tests.conftest import EMAILS_PATH
 
 LLM_ON = Settings(LLM_BASE_URL="http://fake", LLM_MODEL="fake")
 ORDER = "59643"  # email 13: one BCAA package is missing
@@ -75,6 +76,22 @@ def test_good_body_is_generated(fake_llm, email):
     system, user = fake.calls[0]
     assert COMPLAINT_TEMPLATE in system
     assert user.startswith("<email>") and email(13) in user
+
+
+def test_prompt_v10_has_the_five_examples(fake_llm, email):
+    fake = fake_llm(GOOD_COMPLAINT)
+    complaint(email(13))
+    system = fake.calls[0][0]
+    assert generator.PROMPT_VERSION == "reply-gen-v10"
+    assert generator.EXAMPLES in system
+    assert system.count("\nEmail: ") == 5 and system.count("\nBody: ") == 5
+    assert system.index(generator.EXAMPLES) < system.index("Action decided by the system")
+
+
+def test_example_order_numbers_are_not_in_the_dataset():
+    text = EMAILS_PATH.read_text(encoding="utf-8")
+    for number in ("50123", "50777", "50888"):
+        assert number in generator.EXAMPLES and number not in text
 
 
 @pytest.mark.parametrize(
