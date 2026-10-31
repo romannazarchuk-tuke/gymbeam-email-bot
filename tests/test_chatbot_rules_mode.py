@@ -286,3 +286,13 @@ def test_general_faq_answer_verbatim(bot):
     result = bot(70)
     assert result.kind == "customer_reply"
     assert load_faq()["payment_methods"].answer_sk in result.text
+
+
+def test_cancel_without_number_asks_for_it_and_notes_the_agent(bot, cancel_calls):
+    result = bot(68)  # cancel an order a friend made, no order number
+    assert result.kind == "customer_reply"
+    assert TEMPLATES["ask_order_number"] in result.text
+    assert "ozve sa ti náš kolega" in result.text
+    assert result.agent_note == responder.NO_ORDER_NUMBER_NOTE
+    assert result.needs_human is True
+    assert cancel_calls == []

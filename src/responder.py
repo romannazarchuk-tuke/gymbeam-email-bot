@@ -33,7 +33,8 @@ TEMPLATES: dict[str, str] = {
     "calming": "Rozumiem, že situácia je nepríjemná. Poďme to spolu vyriešiť.",
     "health_note": "Ak ide o otázku zdravia alebo dávkovania, poraď sa, prosím, s výživovým poradcom alebo lekárom.",
     "ask_order_number": (
-        "So zrušením objednávky ti pomôžeme. Napíš nám, prosím, číslo objednávky, ktorú chceš zrušiť."
+        "So zrušením objednávky ti pomôžeme. Napíš nám, prosím, číslo objednávky, ktorú chceš zrušiť. "
+        "Ak číslo objednávky nemáš po ruke, ozve sa ti náš kolega."
     ),
     "cancelled": "Tvoja objednávka {order} bola zrušená. Vrátime ti {amount} €.",
     "cancelled_no_amount": "Tvoja objednávka {order} bola zrušená.",
@@ -78,6 +79,9 @@ TEMPLATES: dict[str, str] = {
 
 HEALTH_NOTE = "health question, escalated"
 MISSING_ITEM_NOTE = "missing item - check the shipment"
+NO_ORDER_NUMBER_NOTE = (
+    "cancellation without an order number - the customer may have lost it, find the order by e-mail or name"
+)
 COLLEAGUE_NOTE = "customer was told a colleague will follow up"
 # Two rejected bodies -> template: what the model wanted to hand to a colleague may be unanswered (id 33).
 FALLBACK_NOTE = "reply fell back to the template - check the email for unanswered questions"
@@ -272,7 +276,9 @@ def _cancellation(category: Category, flags: Flags, normalized: str, gen_email: 
     if cancel_negated(normalized):
         return _agent("cancel negated - needs a human", category, flags)
     if not flags.order_numbers:
-        return _reply([TEMPLATES["ask_order_number"]], category, "no order number", flags)
+        return _reply(
+            [TEMPLATES["ask_order_number"]], category, "no order number", flags, agent_note=NO_ORDER_NUMBER_NOTE
+        )
     if len(flags.order_numbers) > 1:
         return _agent("several order numbers - which one to cancel?", category, flags)
     if not is_marked_order_number(normalized, flags.order_numbers[0]):

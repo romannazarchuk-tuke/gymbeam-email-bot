@@ -35,7 +35,7 @@ digraph customer_flows {
     c_neg   [label="Píše zákazník, že objednávku\nzrušiť nechce?"];
     c_neg_a [label="CC AGENT: nejasné,\nči chce zrušiť", fillcolor="#f4c7c3"];
     c_num   [label="Uviedol číslo objednávky?"];
-    c_ask   [label="ODPOVEĎ: „Napíš nám, prosím,\nčíslo objednávky, ktorú chceš zrušiť.“\n(jedno kolo: číslo príde ako nový e-mail)", fillcolor="#c6e9c4"];
+    c_ask   [label="ODPOVEĎ: „Napíš nám, prosím,\nčíslo objednávky, ktorú chceš zrušiť.“\n+ kolega sa ozve\n(jedno kolo: číslo príde ako nový e-mail)", fillcolor="#c6e9c4"];
     c_many  [label="CC AGENT: viac čísel,\nktorú objednávku zrušiť?", fillcolor="#f4c7c3"];
     c_chg   [label="Chce skôr niečo zmeniť\n(adresa, úprava)?"];
     c_chg_a [label="CC AGENT: zrušiť alebo zmeniť?", fillcolor="#f4c7c3"];

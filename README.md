@@ -8,8 +8,8 @@ Výstupy podľa zadania: `emails_categorized.csv`, `analysis.ipynb`, `flow_diagr
 
 | čo sa stane s e-mailom | e-maily | podiel |
 |---|---:|---:|
-| **bot vybaví sám**: odpoveď bez poznámky pre agenta (82) + automaticky archivovaný spam (10) | **92** | 33,6 % |
-| odpoveď zákazníkovi **a** poznámka pre CC agenta (19 zdravotných otázok, 11 „kolega sa ozve“, 5 chýbajúci tovar) | **35** | 12,8 % |
+| **bot vybaví sám**: odpoveď bez poznámky pre agenta (81) + automaticky archivovaný spam (10) | **91** | 33,2 % |
+| odpoveď zákazníkovi **a** poznámka pre CC agenta (19 zdravotných otázok, 11 „kolega sa ozve“, 5 chýbajúci tovar, 1 zrušenie bez čísla objednávky) | **36** | 13,1 % |
 | iba CC agent | **147** | 53,6 % |
 
 Posledná skupina existuje, lebo bot odpovedá iba z overených faktov: chýba API na stav objednávky (41) a na zmenu objednávky (23), chýba produktový katalóg (36), otázka nemá overenú odpoveď v FAQ (26), ponuky partnerstva a sponzoringu patria človeku (12) a právne slová sa podľa zadania vždy eskalujú (2); zvyšných 7 zastavili kontroly pred zrušením, opakovaná reklamácia alebo vrátenie darčeka.
@@ -52,7 +52,7 @@ Kategórie som zvolil podľa toho, čo bot s e-mailom **urobí**, nielen podľa 
 | complaint | 39 | adresa + „Reklamácia“; opakovaná reklamácia → agent; chýbajúci tovar → „kolega sa ozve“ |
 | general_faq | 35 | overená odpoveď z FAQ, inak agent |
 | return_refund | 34 | adresa + „Vratka“ + prípadne overené FAQ; darček → agent |
-| order_cancellation | 25 | orders API po kontrolách; bez čísla si ho bot vypýta |
+| order_cancellation | 25 | orders API po kontrolách; bez čísla si ho bot vypýta a agent dostane poznámku |
 | order_modification | 23 | agent (chýba API na zmenu objednávky) |
 | non_customer | 22 | spam sa archivuje; partnerstvo a sponzoring → agent |
 
@@ -67,7 +67,7 @@ Kategórie som zvolil podľa toho, čo bot s e-mailom **urobí**, nielen podľa 
 |---|---|---|
 | 96 | „Obj. 81547 ZRUŠIŤ IHNEĎ! Zle som vyplnil adresu!“ | Zrušiť alebo zmeniť? Slovo `adres*` zastaví zrušenie a e-mail ide agentovi. LLM tu v rôznych behoch menil kategóriu, preto o zrušení rozhodujú kontroly v kóde. |
 | 4 | dve objednávky 66481 a 66482, „zrušte jednu“ | Dve čísla → agent; bot nikdy nevyberá, ktorú objednávku zruší. |
-| 68 | zrušenie objednávky, ktorú urobil kamarát | Bez čísla si ho bot vypýta. Nevie overiť, komu objednávka patrí. |
+| 68 | zrušenie objednávky, ktorú urobil kamarát | Bez čísla si ho bot vypýta a sľúbi, že ak ho zákazník nemá, ozve sa kolega; agent dostane poznámku (nájsť objednávku podľa e-mailu alebo mena). Nevie overiť, komu objednávka patrí. |
 | 129 | „Objednávka pre právnickú osobu“ | „právnická osoba“ nie je právnik: legal regex hľadá `pravnik*`, nie `pravn*`. |
 | 1 | „UŽ TÝŽDEŇ ČAKÁM NA OBJEDNÁVKU 68247!“ | Nahnevaný, ale stav objednávky → iba agent, správa označená `[angry]`. |
 | 69 | vrátenie darčekového balíčka | e-shop vylučuje z vrátenia „darčekové položky“; nie je jasné, či sa to týka kúpeného balíčka, preto rozhodne človek. |

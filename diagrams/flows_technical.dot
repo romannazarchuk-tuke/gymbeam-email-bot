@@ -37,7 +37,7 @@ digraph flows {
     c_count  [label="Koľko čísel objednávok\nje v e-maile?"];
     c_mark   [label="Je číslo označené ako objednávka?\n(obj., objednávka, č., #, order)"];
     c_nomark [label="ESKALÁCIA: číslo nie je\noznačené ako objednávka", fillcolor="#f4c7c3"];
-    c_ask    [label="ODPOVEĎ: požiadať\no číslo objednávky\n(len šablóna)", fillcolor="#c6e9c4"];
+    c_ask    [label="ODPOVEĎ: požiadať\no číslo objednávky\n+ poznámka pre agenta\n(len šablóna)", fillcolor="#c6e9c4"];
     c_many   [label="ESKALÁCIA: viac čísel,\nktorú objednávku zrušiť?", fillcolor="#f4c7c3"];
     c_change [label="Aj slová o zmene?\n(zmeniť, upraviť, adresa)"];
     c_mixed  [label="ESKALÁCIA: zrušiť alebo zmeniť?\nrozhodne človek", fillcolor="#f4c7c3"];

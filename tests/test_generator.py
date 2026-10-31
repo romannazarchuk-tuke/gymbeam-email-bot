@@ -361,3 +361,16 @@ def test_pending_payment_amount_is_rejected(cancelled, fake_llm):
     assert result.reply_source == "template"
     assert "invented_number:45.99" in result.validator_reasons and "promise:€" in result.validator_reasons
     assert TEMPLATES["cancelled_no_amount"].format(order="45892") in result.text
+
+
+def test_cancel_without_number_is_template_only(monkeypatch, fake_llm, llm_on, email, subject):
+    fake = fake_llm()
+    force_category(monkeypatch, Category.ORDER_CANCELLATION)
+    result = respond(subject(68), email(68))
+    assert (result.kind, result.reply_source, result.generation) == ("customer_reply", "template", None)
+    assert result.text == "\n\n".join(
+        [TEMPLATES["greeting"], TEMPLATES["ask_order_number"], TEMPLATES["signature"]]
+    )
+    assert result.agent_note == responder.NO_ORDER_NUMBER_NOTE
+    assert result.needs_human is True
+    assert fake.calls == []
