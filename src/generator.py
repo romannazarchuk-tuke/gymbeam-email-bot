@@ -5,6 +5,7 @@ the customer's question. Every body goes through validate_body(); greeting, calm
 health sentence and signature are added later by responder._reply().
 """
 
+import re
 from typing import Literal
 
 from pydantic import BaseModel
@@ -74,6 +75,8 @@ UPSET = (
     "Do not add any more empathy or apology."
 )
 CALM = "The customer is calm."
+# Known model typo: "objednávki" is not a Slovak form; the genitive is "objednávky".
+_OBJEDNAVKI_RE = re.compile(r"\b([Oo])bjednávki\b")
 RETRY_FEEDBACK = "\n\nYour previous body was rejected for these reasons: {reasons}. Write a new body that fixes them."
 MAX_GENERATIONS = 2  # the first try + one retry with the validator's reasons
 
@@ -123,6 +126,7 @@ def generate_body(
         # Cleanup, not a rule: the code adds the calming phrase itself, so a copy from the model is dropped.
         if calming and body.startswith(calming):
             body = body[len(calming):].lstrip()
+        body = _OBJEDNAVKI_RE.sub(r"\1bjednávky", body)  # known model typo
         rejected = validate_body(body, action, facts, order_numbers, email_text)
         if not rejected:
             return GenResult(body=body, used="generated", reasons=reasons, attempts=attempt, rejected=last_rejected)
