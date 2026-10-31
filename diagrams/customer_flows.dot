@@ -5,7 +5,7 @@
 //   dot -Tpng -Gdpi=150 diagrams/customer_flows.dot -o flow_diagrams.png
 //   dot -Tpdf diagrams/customer_flows.dot -o flow_diagrams.pdf
 // Clusters: the 5 most frequent categories in emails_categorized.csv (product_question 55, order_status 41,
-// complaint 39, general_faq 35, return_refund 34) + order_cancellation (24, the assignment's example).
+// complaint 39, general_faq 35, return_refund 34) + order_cancellation (25, the assignment's example).
 
 digraph customer_flows {
   graph [rankdir=TB, fontname="Arial", fontsize=18, newrank=true, nodesep=0.3, ranksep=0.4,
@@ -31,7 +31,7 @@ digraph customer_flows {
 
   // ---------------------------------------------------------------- order_cancellation
   subgraph cluster_cancel {
-    label="Zrušenie objednávky (24)"; style="rounded"; color="#888888"; fontsize=14;
+    label="Zrušenie objednávky (25)"; style="rounded"; color="#888888"; fontsize=14;
     c_neg   [label="Píše zákazník, že objednávku\nzrušiť nechce?"];
     c_neg_a [label="CC AGENT: nejasné,\nči chce zrušiť", fillcolor="#f4c7c3"];
     c_num   [label="Uviedol číslo objednávky?"];

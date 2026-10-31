@@ -201,8 +201,8 @@ tests/       pytest: extrakcia, guardrails, FAQ, orders API, generovanie, valida
 - 69743 vracia `ORDER_NOT_CANCELLABLE` s `pending_payment`, hoci zadanie ju uvádza ako zrušiteľnú; bot to berie ako neočakávaný stav a eskaluje.
 - Každý úspech má `refund_amount` 45.99; odpoveď uvádza sumu z API, okrem `pending_payment` (nič nebolo zaplatené). Timeout, 5xx alebo neočakávané telo → agent; POST na zrušenie sa automaticky neopakuje.
 
-**Počet volaní LLM na e-mail:** právne slová 0; eskalácia, zdravotná odpoveď, chýbajúci tovar 1 (klasifikácia); vrátenie, reklamácia, zrušenie 2 (+ formulácia); FAQ 3 (+ výber FAQ). Zamietnuté telo pridá jedno volanie.
+**Počet volaní LLM na e-mail:** právne slová 0; klasifikácia 1; s formuláciou odpovede 2; FAQ 3. Zamietnuté telo pridá jedno volanie.
 
-**Poskytovateľ.** Vyvíjal som na bezplatnej úrovni Google Gemini API (`gemini-3.5-flash-lite`, limity v AI Studio 2026-10-30: 15 požiadaviek za minútu, 500 za deň). Pauzu medzi volaniami som preto nastavil na 5 sekúnd (`LLM_REQUEST_DELAY_SECONDS=5`, najviac 12 požiadaviek za minútu, pod limitom 15); je to obmedzenie bezplatnej úrovne, nie kódu (predvolená hodnota je 0). Skripty sa zastavia po 3 chybách `llm_unavailable` za sebou bez prepísania výstupu. Finálne behy bežali na platenej úrovni. Kód neobsahuje nič špecifické pre Gemini; funguje akýkoľvek OpenAI-kompatibilný endpoint. `LLM_GENERATION_MODEL` môže nasmerovať formulovanie na iný model.
+**Poskytovateľ:** akýkoľvek OpenAI-kompatibilný endpoint (vyvíjané na Google Gemini). Pauza 5 s medzi volaniami (`LLM_REQUEST_DELAY_SECONDS=5`) kvôli limitom bezplatnej úrovne; predvolene 0. Voliteľný `LLM_GENERATION_MODEL` použije na formulovanie iný model.
 
-**Prepínače skriptov:** `python evaluate_replies.py --help` (podobne `categorize.py` a `chatbot.py`).
+**Prepínače skriptov:** `python <skript>.py --help` (`chatbot.py`, `categorize.py`, `evaluate_replies.py`).
