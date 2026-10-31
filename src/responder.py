@@ -33,7 +33,7 @@ TEMPLATES: dict[str, str] = {
     "calming": "Rozumiem, že situácia je nepríjemná. Poďme to spolu vyriešiť.",
     "health_note": "Ak ide o otázku zdravia alebo dávkovania, poraď sa, prosím, s výživovým poradcom alebo lekárom.",
     "ask_order_number": (
-        "So zrušením objednávky ti pomôžem. Napíš mi, prosím, číslo objednávky, ktorú chceš zrušiť."
+        "So zrušením objednávky ti pomôžeme. Napíš nám, prosím, číslo objednávky, ktorú chceš zrušiť."
     ),
     "cancelled": "Tvoja objednávka {order} bola zrušená. Vrátime ti {amount} €.",
     "cancelled_no_amount": "Tvoja objednávka {order} bola zrušená.",
@@ -48,14 +48,14 @@ TEMPLATES: dict[str, str] = {
         "pošli ho na adresu " + RETURN_ADDRESS + " a na balík napíš „Vratka“ a číslo objednávky {order}."
     ),
     "not_found": (
-        "Objednávku {order} sme nenašli. Skontroluj, prosím, číslo objednávky a napíš mi ho ešte raz."
+        "Objednávku {order} sme nenašli. Skontroluj, prosím, číslo objednávky a napíš nám ho ešte raz."
     ),
     "return_instructions": (
         "Tovar nám môžeš vrátiť: pošli ho na adresu " + RETURN_ADDRESS
         + " a na balík napíš „Vratka“ a {order}."
     ),
     "complaint_instructions": (
-        "Mrzí ma, že s tovarom nie je všetko v poriadku. Reklamáciu vybavíš takto: tovar pošli na adresu "
+        "Mrzí nás, že s tovarom nie je všetko v poriadku. Reklamáciu vybavíš takto: tovar pošli na adresu "
         + RETURN_ADDRESS + " a na balík napíš „Reklamácia“ a {order}."
     ),
     # Nothing to send back, so no address and no "Reklamácia". "nás": the reply is signed by the team.
