@@ -395,6 +395,8 @@ def respond(
     ai_note = None
     if category is None:
         classified = classify(subject, text, use_llm)
+        if classified.legal:  # LLM legal signal: the same escalation as the keyword check above
+            return _agent("ESCALATION (legal, LLM)", None, flags)
         category, kind = classified.category, classified.kind
         angry, health = classified.angry, classified.health
         if classified.source == "llm":  # only the LLM's own reason; rules give a keyword

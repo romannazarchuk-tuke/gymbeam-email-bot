@@ -8,6 +8,7 @@ import src.responder as responder
 from src.classifier import Classified
 from src.config import Settings
 from src.guardrails import Flags, health_flag
+from src.orders_api import CancelResult
 from src.responder import RETURN_ADDRESS, TEMPLATES, respond
 from src.schemas import Classification
 from src.taxonomy import Category
@@ -248,7 +249,7 @@ def test_classifier_prompt_has_angry_and_gibberish_rules():
     from src.classifier import PROMPT_VERSION, SYSTEM_PROMPT
     from src.schemas import ANGRY_DEFINITION
 
-    assert PROMPT_VERSION == "classify-v4"
+    assert PROMPT_VERSION == "classify-v5"
     assert f"angry: {ANGRY_DEFINITION}" in SYSTEM_PROMPT
     assert "mild disappointment or a polite complaint is NOT angry" in ANGRY_DEFINITION
     assert "Gibberish, a single emoji or an empty email is always other" in SYSTEM_PROMPT
@@ -301,3 +302,57 @@ def test_classifier_prompt_has_the_health_rule():
 
 def test_classification_health_defaults_to_false():
     assert Classification(category=Category.ORDER_STATUS, language="sk", reason="x").health is False
+
+
+# --- legal by the LLM ------------------------------------------------------------------
+
+ADVOKAT = "Ak to nevyriešite, pošlem na vás advokáta."  # no keyword from the assignment
+CANCEL = "Zrušte objednávku 45892."
+
+
+@pytest.fixture
+def cancel_calls(monkeypatch):
+    calls: list[str] = []
+
+    def fake_cancel(order_number: str) -> CancelResult:
+        calls.append(order_number)
+        return CancelResult(outcome="cancelled", refund_amount=45.99, message="ok")
+
+    monkeypatch.setattr(responder, "cancel_order", fake_cancel)
+    return calls
+
+
+@pytest.mark.parametrize(
+    "text, category, kind",
+    [(ADVOKAT, Category.COMPLAINT, "damaged"), (CANCEL, Category.ORDER_CANCELLATION, None)],
+)
+def test_llm_legal_escalates_without_reply(monkeypatch, cancel_calls, text, category, kind):
+    monkeypatch.setattr(
+        responder, "classify", lambda *args: Classified(category, "llm", "forced", kind=kind, legal=True)
+    )
+    result = respond("", text, generate=False)
+    assert (result.kind, result.category) == ("agent_message", None)
+    assert result.reason.startswith("ESCALATION (legal, LLM)")
+    assert cancel_calls == []
+
+
+def test_rules_only_has_no_llm_legal_signal(cancel_calls):
+    advokat = respond("", ADVOKAT, use_llm=False)
+    assert "legal" not in advokat.reason
+    cancel = respond("", CANCEL, use_llm=False)
+    assert cancel.kind == "customer_reply" and cancel_calls == ["45892"]
+
+
+def test_keyword_legal_escalates_before_the_llm(monkeypatch, cancel_calls):
+    monkeypatch.setattr(responder, "classify", lambda *args: pytest.fail("classify() ran"))
+    result = respond("", "Zrušte objednávku 45892, inak sa uvidíme na súde.")
+    assert result.reason == "ESCALATION (legal)"
+    assert cancel_calls == []
+
+
+def test_classifier_prompt_has_the_legal_rule():
+    from src.classifier import SYSTEM_PROMPT
+    from src.schemas import LEGAL_DEFINITION
+
+    assert f"legal: {LEGAL_DEFINITION}" in SYSTEM_PROMPT
+    assert Classification(category=Category.ORDER_STATUS, language="sk", reason="x").legal is False

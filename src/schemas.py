@@ -22,6 +22,12 @@ HEALTH_DEFINITION = (
     "true if the customer asks about health, supplement dosing or how much to take, medication, pregnancy, "
     "illness or food allergies; allergies to clothing or materials are NOT health."
 )
+# Backs up the keyword check (src/guardrails.py), which runs first; one source is enough to escalate.
+LEGAL_DEFINITION = (
+    "true only if the customer threatens or mentions legal steps or authorities: court, lawsuit, lawyer or "
+    "attorney (advokát), consumer protection, trade inspection (SOI, ČOI), police report; NOT a legal entity "
+    "(právnická osoba), NOT a request for an invoice or company details"
+)
 _KINDS_BY_CATEGORY ={Category.NON_CUSTOMER: NON_CUSTOMER_KINDS, Category.COMPLAINT: COMPLAINT_KINDS}
 
 
@@ -32,6 +38,7 @@ class Classification(BaseModel):
     reason: str = Field(max_length=250, description="Why this category, in English, max 20 words.")
     angry: bool = Field(default=False, description=ANGRY_DEFINITION)
     health: bool = Field(default=False, description=HEALTH_DEFINITION)
+    legal: bool = Field(default=False, description=LEGAL_DEFINITION)
 
     @model_validator(mode="after")
     def kind_fits_category(self) -> "Classification":

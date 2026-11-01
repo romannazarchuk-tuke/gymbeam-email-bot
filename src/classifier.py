@@ -6,10 +6,10 @@ from typing import Literal, NamedTuple
 from src.config import settings
 from src.extract import has_cancel_request, normalize
 from src.llm import LLMResult, chat_json, wrap_untrusted
-from src.schemas import ANGRY_DEFINITION, HEALTH_DEFINITION, Classification
+from src.schemas import ANGRY_DEFINITION, HEALTH_DEFINITION, LEGAL_DEFINITION, Classification
 from src.taxonomy import DEFINITIONS, TIE_BREAK_RULES, Category
 
-PROMPT_VERSION = "classify-v4"
+PROMPT_VERSION = "classify-v5"
 # The allowed kinds per category are enforced by Classification's validator (src/schemas.py).
 KIND_DEFINITIONS: dict[Category, dict[str, str]] = {
     Category.NON_CUSTOMER: {
@@ -47,6 +47,7 @@ SYSTEM_PROMPT = (
     + "\n\nAlso give the language of the email and a short reason in English (max 20 words)."
     + f"\nangry: {ANGRY_DEFINITION}"
     + f"\nhealth: {HEALTH_DEFINITION}"
+    + f"\nlegal: {LEGAL_DEFINITION}"
 )
 
 # Keyword stems on normalized text (lowercase, no diacritics).
@@ -104,6 +105,7 @@ class Classified(NamedTuple):
     kind: str | None = None  # only the LLM labels the kind (non_customer and complaint)
     angry: bool = False  # only the LLM; the regex flag lives in guardrails.Flags
     health: bool = False  # only the LLM; the regex flag lives in guardrails.Flags
+    legal: bool = False  # only the LLM; the keyword flag lives in guardrails.Flags
 
 
 def _email_block(subject: str, text: str) -> str:
@@ -150,7 +152,7 @@ def classify(subject: str, text: str, use_llm: bool = True) -> Classified:
             data = result.data
             return Classified(
                 data.category, "llm", data.reason, data.language, kind=data.kind, angry=data.angry,
-                health=data.health,
+                health=data.health, legal=data.legal,
             )
         llm_error = result.error
 
