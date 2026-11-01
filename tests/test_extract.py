@@ -50,6 +50,24 @@ def test_postal_codes_and_currency_amounts_are_not_order_numbers(text):
 
 @pytest.mark.parametrize(
     "text",
+    ["Zrušte objednávku, PSČ 81101.", "Zrušte objednávku, volajte 0905 45892", "+421 905 45892",
+     "tel. číslo 0905 45892"],
+)
+def test_postal_codes_and_phone_numbers_are_not_order_numbers(text):
+    assert find_order_numbers(text) == []
+
+
+def test_order_number_next_to_a_postal_code():
+    assert find_order_numbers("Zrušte objednávku 45892, PSČ 81101.") == ["45892"]
+
+
+def test_two_order_numbers_separated_by_a_space_stay_two():
+    # only a 1-4 digit group before counts as a phone prefix, so this still escalates
+    assert find_order_numbers("objednávky 66481 45892") == ["66481", "45892"]
+
+
+@pytest.mark.parametrize(
+    "text",
     ["objednávka 45892", "Obj. 45892", "obj 45892", "objednávku č. 45892", "č. 45892", "#45892",
      "order 45892", "objednávky omylom, 66481 a 45892", "Objednávka je jeho, 45892"],
 )

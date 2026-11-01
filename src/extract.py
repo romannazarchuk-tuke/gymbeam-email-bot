@@ -11,6 +11,14 @@ _UNIT_AFTER_RE = re.compile(
 )
 # A currency right before the number is an amount too ("€ 45892", "CZK 45892"). "Kč" normalizes to "kc".
 _CURRENCY_BEFORE_RE = re.compile(r"(?:€|\$|\b(?:eur|czk|kc))\s*$")
+# A postal code or phone number is not an order number: skip a number with "PSČ", "tel.", "volajte",
+# "kontakt" ... at most 2 words before it ("PSČ 81101", "tel. číslo 0905 45892"), or right after
+# a short digit group of a phone number ("0905 45892", "+421 905 45892"). Only 1-4 digits, so
+# "66481 45892" stays two order numbers (and escalates).
+_CONTACT_BEFORE_RE = re.compile(
+    r"(?:\b(?:psc|tel|telefon\w*|mobil\w*|volaj\w*|zavolaj\w*|kontakt\w*)\b\W*(?:\w+\W+){0,2}"
+    r"|(?<!\d)\d{1,4}[ \t/-]+)$"
+)
 # For cancellation the number must be marked as an order: obj., objednávka, č., # or "order",
 # followed by at most 3 words ("objednávka č. 45892", "obj 63847", "objednávky omylom, 66481 a 66482").
 _ORDER_MARKER_RE = re.compile(r"(?:\bobj\w*|\bc\.|#|\border\w*)\W*(?:\w+\W+){0,3}$")
@@ -62,6 +70,8 @@ def find_order_numbers(text: str) -> list[str]:
         if _UNIT_AFTER_RE.match(normalized, match.end()):
             continue
         if _CURRENCY_BEFORE_RE.search(normalized, 0, match.start()):
+            continue
+        if _CONTACT_BEFORE_RE.search(normalized, 0, match.start()):
             continue
         if match.group(1) not in numbers:
             numbers.append(match.group(1))

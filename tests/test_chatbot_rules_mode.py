@@ -103,6 +103,23 @@ def test_cancel_imperative_reaches_api(cancel_calls):
     assert cancel_calls == ["69743"]
 
 
+@pytest.mark.parametrize(
+    "text", ["Zrušte objednávku, PSČ 81101.", "Zrušte objednávku, volajte 0905 45892"]
+)
+def test_postal_code_or_phone_never_cancels(cancel_calls, text):
+    respond("", text, use_llm=False)
+    assert cancel_calls == []
+
+
+@pytest.mark.parametrize(
+    "text", ["Obj. 45892 zrušte", "Zrušte objednávku č. 45892", "Zrušte objednávku 45892, PSČ 81101."]
+)
+def test_marked_order_number_still_cancels(cancel_calls, text):
+    result = respond("", text, use_llm=False)
+    assert result.reason == "cancelled via orders API"
+    assert cancel_calls == ["45892"]
+
+
 NEGATED_CANCELS = [
     "Nechcem zrušiť objednávku 45892, len potrebujem faktúru.",  # invented example from the review
     "Nechcem, aby ste ju zrušili, objednávka 45892.",
