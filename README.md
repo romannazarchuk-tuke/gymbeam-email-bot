@@ -115,7 +115,7 @@ LLM: 40/40, 95 % Wilsonov interval 91,2 %–100 %. Vzorka je malá a označil so
 
 **Ručná kontrola:** 15 vygenerovaných odpovedí, 15 v poriadku. V poznámkach sú iba drobnosti (mierne strnulá alebo hovorová veta), nie chyby vo faktoch.
 
-`pytest -q` → **405 passed** (bez siete a bez LLM).
+`pytest -q` → **428 passed** (bez siete a bez LLM).
 
 ## Záťažový test
 
