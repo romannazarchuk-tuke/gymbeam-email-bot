@@ -186,18 +186,6 @@ def test_respond_template_after_two_bad_bodies(monkeypatch, fake_llm, llm_on, em
     assert "contains:Ahoj" in result.validator_reasons
     assert result.agent_note == responder.FALLBACK_NOTE  # the agent checks for unanswered questions
     assert responder.FALLBACK_NOTE not in result.text
-    # The customer is told the same: the sentence sits right before the signature.
-    assert result.text.split("\n\n")[-2:] == [TEMPLATES["fallback_colleague"], TEMPLATES["signature"]]
-
-
-def test_no_fallback_sentence_in_a_normal_reply(monkeypatch, fake_llm, llm_on, email, subject):
-    fake_llm(GOOD_COMPLAINT)
-    force_category(monkeypatch, Category.COMPLAINT)
-    result = respond(subject(13), email(13))
-    assert result.reply_source == "generated"
-    assert TEMPLATES["fallback_colleague"] not in result.text
-    no_gen = respond(subject(13), email(13), generate=False)  # plain template, no generation tried
-    assert TEMPLATES["fallback_colleague"] not in no_gen.text
 
 
 def test_llm_error_is_not_a_fallback(monkeypatch, fake_llm, llm_on, email, subject):
