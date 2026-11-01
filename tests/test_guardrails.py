@@ -50,6 +50,32 @@ def test_legal_more_forms(text):
     assert legal_flag(text)
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Moja právnička vás bude kontaktovať.",
+        "Kontaktujem právničku.",
+        "S právničkou som to už riešil.",
+        "pravnicka uz o tom vie",
+    ],
+)
+def test_legal_feminine_pravnicka(text):
+    assert legal_flag(text)
+
+
+# "právnická osoba" is a legal entity, not a lawyer (id 129 is covered above)
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Sme právnická osoba, potrebujem faktúru.",
+        "Faktúra pre právnickú osobu.",
+        "údaje právnickej osoby",
+    ],
+)
+def test_legal_not_flagged_legal_entity(text):
+    assert not legal_flag(text)
+
+
 @pytest.mark.parametrize("text", ["sójový proteín", "soil", "ochranný obal, spotreba do 2027"])
 def test_legal_not_flagged_lookalikes(text):
     assert not legal_flag(text)

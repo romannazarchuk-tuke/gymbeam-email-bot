@@ -14,8 +14,11 @@ _LEGAL_RE = re.compile(
     r"\bsud\w*"
     # právnik, právnika, právnikom, právnikov ... and plural "právnici".
     # Not "pravn\w*": that would also match "právnická osoba" (a legal entity, id 129).
-    # The cost: feminine "právnička" normalizes to the same "pravnicka" and is missed.
+    # Feminine "právnička" normalizes to the same "pravnicka" as the adjective
+    # "právnická", so its forms count only when not followed by "osob*"
+    # ("právnická osoba", "právnickej osoby", "právnickú osobu").
     r"|\bpravnik\w*|\bpravnici\b"
+    r"|\bpravnic(?:ka|ky|ke|ku|kou|iek)\b(?!\s+osob)"
     # SOI with case endings ("SOI-ke", "SOIku"), but not an open \w* ("soil"); also "S.O.I." and the full name.
     r"|\bsoi(?:-\w{1,3}|ke|ku|ou|ky)?\b|\bs\.\s?o\.\s?i\b|\bobchodn\w*\s+inspekci\w*"
     # both word orders: "ochrana spotrebiteľa", "spotrebiteľskú ochranu"
