@@ -32,6 +32,8 @@ TEMPLATES: dict[str, str] = {
     "signature": "Tím zákazníckej podpory",
     "calming": "Rozumiem, že situácia je nepríjemná. Poďme to spolu vyriešiť.",
     "health_note": "Ak ide o otázku zdravia alebo dávkovania, poraď sa, prosím, s výživovým poradcom alebo lekárom.",
+    # Added when the reply fell back to the template: the customer learns what FALLBACK_NOTE tells the agent.
+    "fallback_colleague": "Ak máš v e-maile ešte ďalšiu otázku, ozve sa ti náš kolega.",
     "ask_order_number": (
         "So zrušením objednávky ti pomôžeme. Napíš nám, prosím, číslo objednávky, ktorú chceš zrušiť. "
         "Ak číslo objednávky nemáš po ruke, ozve sa ti náš kolega."
@@ -180,6 +182,8 @@ def _reply(
     parts.extend(body)
     if flags.health and add_health_note:
         parts.append(TEMPLATES["health_note"])
+    if fell_back:
+        parts.append(TEMPLATES["fallback_colleague"])
     parts.append(TEMPLATES["signature"])
     if reply_source == "generated" and _COLLEAGUE_RE.search(normalize(" ".join(body))):
         agent_note = f"{agent_note}; {COLLEAGUE_NOTE}" if agent_note else COLLEAGUE_NOTE
