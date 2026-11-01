@@ -20,6 +20,23 @@ Posledná skupina existuje, lebo bot odpovedá iba z overených faktov: chýba A
 
 E-mail prejde cez `src/extract.py` (čísla objednávok), `src/guardrails.py` (legal, angry, health flagy, regex bez LLM; legal, angry a health doplní LLM klasifikátor), `src/classifier.py` (kategória a kind) a `src/responder.py` (handler podľa kategórie).
 
+| čo | kto rozhoduje | pravidlo |
+|---|---|---|
+| právna hrozba | kód, potom LLM | slová zo zadania (súd, právnik, SOI, ochrana spotrebiteľa) kontroluje kód ako prvé, bez LLM; hrozbu inými slovami (advokát, žaloba, inšpekcia) eskaluje LLM; stačí jeden zdroj |
+| hnev a zdravotná otázka | kód alebo LLM | stačí jeden zdroj |
+| čísla objednávok | kód | 5 číslic; nie suma, PSČ ani telefón |
+| kategória a kind | LLM | bez LLM kľúčové slová; neistý e-mail ide agentovi |
+| zrušenie objednávky | LLM a kód | kategória `order_cancellation` a zároveň kontroly v kóde: jedno označené číslo, slovo zruš/storno, bez záporu a bez slov zmeny |
+| výsledok zrušenia | kód | iba podľa JSON tela odpovede API |
+| fakty v odpovedi | kód | adresa, „Vratka“ / „Reklamácia“, číslo objednávky, stav a suma z API |
+| záznam FAQ | LLM | vyberie id z overených záznamov alebo nič (vtedy agent) |
+| text odpovede | LLM alebo šablóna | LLM sformuluje telo iba z faktov od kódu; zdravie, chýbajúci tovar a žiadosť o číslo sú vždy šablóna |
+| kontrola textu | kód (validator) | tykanie, žiadne vymyslené čísla a odkazy, povinné časti, iba slovenská a česká abeceda; zamietnuté telo dostane jeden nový pokus, potom šablóna |
+| pozdrav, upokojujúca veta, podpis, veta o lekárovi | kód | pridá vždy kód, nie LLM |
+| poznámka pre agenta | kód a LLM | dôvod napíše kód, krátky popis e-mailu LLM |
+
+Na eskaláciu stačí jeden zdroj (kód alebo LLM), na akciu (zrušenie) sú potrebné oba.
+
 - **Pravidlá zadania sú v kóde, nie v prompte:** právne slová (súd, právnik, SOI, ochrana spotrebiteľa, všetky tvary, s diakritikou aj bez) sa kontrolujú ako prvé, ešte pred LLM, a bot neodpovedá; právnu hrozbu bez týchto slov (advokát, žaloba, inšpekcia) môže eskalovať aj LLM klasifikátor, stačí jeden zdroj; nahnevaný zákazník dostane upokojujúcu vetu (hnev rozpozná regex — veľké písmená, `!!`, slová hnevu — alebo LLM klasifikátor; stačí jeden zdroj); odpoveď je v tykaní; pri zdravotnej otázke bot neradí o dávkovaní a odkáže na výživového poradcu alebo lekára (zdravotnú otázku rozpozná regex alebo LLM klasifikátor; stačí jeden zdroj); vrátenie a reklamácia dostanú adresu E-shop, Hlavná 1, 040 01 Košice a „Vratka“ / „Reklamácia“ + číslo objednávky; zrušenie ide cez API.
 - Upokojujúca veta nasleduje hneď po pozdrave „Ahoj,“. Je to môj výklad pokynu „začni odpoveď upokojujúcou frázou“.
 - Jediné výnimky z pokynov na vrátenie a reklamáciu sú chýbajúci tovar (nie je čo poslať späť) a vrátenie darčeka (e-shop vylučuje z vrátenia „darčekové položky“, ale nie je jasné, či sa to týka kúpeného darčekového balíčka); oba prípady idú človeku.

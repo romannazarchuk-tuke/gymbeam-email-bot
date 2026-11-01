@@ -18,14 +18,15 @@ digraph flows {
   // ---------------------------------------------------------------- shared start
   start    [label="E-mail zákazníka\n(predmet + text)", shape=oval, fillcolor="#eeeeee"];
   flags    [label="compute_flags() – regex (legal | angry | health | čísla objednávok);\nangry a health doplní aj LLM"];
-  legal    [label="ESKALÁCIA: právna téma\n(súd, právnik, SOI,\nochrana spotrebiteľa)\nbez odpovede zákazníkovi", fillcolor="#f4c7c3"];
-  classify [label="classify()\nLLM (Pydantic + retry, max. 3) -> category + kind + angry + health\nak je LLM vypnuté alebo zlyhá -> pravidlá\n(kľúčové slová, bez kind)"];
+  legal    [label="ESKALÁCIA: právna téma\n(súd, právnik, SOI,\nochrana spotrebiteľa)\n(kľúčové slovo alebo LLM)\nbez odpovede zákazníkovi", fillcolor="#f4c7c3"];
+  classify [label="classify()\nLLM (Pydantic + retry, max. 3) -> category + kind + angry + health + legal\nak je LLM vypnuté alebo zlyhá -> pravidlá\n(kľúčové slová, bez kind)"];
   unknown  [label="ESKALÁCIA: nezaradené\n(pravidlá si nie sú isté / žiadne\nkľúčové slovo, chyba LLM v dôvode)", fillcolor="#f4c7c3"];
   dispatch [label="handler podľa\nkategórie", shape=diamond, margin="0.05,0.05"];
 
   start -> flags;
   flags -> legal    [label=" nájdené právne slovo\n (kontroluje sa ako prvé)"];
   flags -> classify [label=" žiadne právne slovo"];
+  classify -> legal    [label=" legal od LLM\n (advokát, žaloba, inšpekcia)"];
   classify -> unknown  [label=" category = None"];
   classify -> dispatch [label=" jedna kategória"];
 

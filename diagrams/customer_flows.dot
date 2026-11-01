@@ -19,7 +19,7 @@ digraph customer_flows {
   subgraph cluster_start {
     label="Každý e-mail"; style="rounded"; color="#888888"; fontsize=14;
     start  [label="Zákazník napíše e-mail", shape=oval, fillcolor="#eeeeee"];
-    legal  [label="Spomína súd, právnika, SOI\nalebo ochranu spotrebiteľa?"];
+    legal  [label="Spomína súd, právnika, SOI, ochranu spotrebiteľa\nalebo inak hrozí právnymi krokmi?\n(kľúčové slová, potom LLM)"];
     l_esc  [label="CC AGENT: právna téma,\nbot zákazníkovi neodpovedá", fillcolor="#f4c7c3"];
     type   [label="Bot rozpozná typ požiadavky\n(neistý typ -> CC agent)"];
     angry  [label="Píše VEĽKÝMI PÍSMENAMI alebo je nahnevaný?\nkaždá odpoveď začne po „Ahoj,“\nupokojujúcou vetou", shape=note, fillcolor="#fff2cc"];
