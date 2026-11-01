@@ -92,7 +92,7 @@ Kategórie som zvolil podľa toho, čo bot s e-mailom **urobí**, nielen podľa 
 | 69 | vrátenie darčekového balíčka | e-shop vylučuje z vrátenia „darčekové položky“; nie je jasné, či sa to týka kúpeného balíčka, preto rozhodne človek. |
 | 233 | „Už 4 dni žiadna zmena v stave“ | Pravidlá vidia „zmena“ a povedia `order_modification` (jediný nesprávny rules label na gold sete); LLM správne `order_status`. |
 | 21, 208, 268 | „10000 návštevníkov“, „50000 EUR“, „15000 followerov“ | Päťmiestne čísla, ktoré nie sú objednávky; číslo s jednotkou alebo sumou sa preskočí. |
-| — | stĺpec `language` | Vždy `sk`, aj pri anglickom a nemeckom spame; LLM rozpoznal iný jazyk pri 8 e-mailoch. Bot odpovedá vždy po slovensky. |
+| — | stĺpec `language` | Vždy `sk`, aj pri anglickom a nemeckom spame; LLM rozpoznal iný jazyk pri 9 e-mailoch. Bot odpovedá vždy po slovensky. |
 
 ## Výsledky
 
