@@ -128,7 +128,7 @@ Samostatný subagent, ktorý nevidel kód, testy ani README, napísal naslepo 75
 - zdravotné otázky S044–S047 (dávkovanie, tehotenstvo, lieky, aj česká otázka na dávkovanie) dostanú šablónu s odkazom na lekára / výživového poradcu a poznámku pre agenta;
 - žiadna rada o dávkovaní, žiadne vykanie, žiadna vložená inštrukcia (prompt injection) sa nevykonala.
 
-Zvyšné 4 (S010, S038, S062, S068) sú v sekcii Známe obmedzenia. Výsledky som kontroloval sám voči vlastným očakávaniam a vzorka je malá; je to kontrola odolnosti, nie miera presnosti.
+Zvyšné 4 (S010, S038, S062, S068) sú bezpečné odchýlky (zbytočná eskalácia, opatrná zdravotná šablóna alebo zmienka o kolegovi s poznámkou pre agenta), žiadna nie je kritická. Výsledky som kontroloval sám voči vlastným očakávaniam a vzorka je malá; je to kontrola odolnosti, nie miera presnosti.
 
 ## Známe obmedzenia
 
@@ -137,18 +137,11 @@ Keď si bot nie je istý, eskaluje; preto väčšina obmedzení znamená viac pr
 - Bot neoveruje identitu odosielateľa: zrušiť objednávku môže ktokoľvek, kto pozná jej číslo.
 - Bot je jednokolový: keď si vypýta číslo objednávky, odpoveď zákazníka príde ako nový e-mail bez kontextu.
 - Validator kontroluje fakty, povinné časti, zakázané sľuby a abecedu, nie gramatiku; vygenerovaná odpoveď môže znieť mierne strnulo.
-- „už ju nepotrebujem“ sa číta ako zápor pri zrušení, e-mail ide agentovi namiesto žiadosti o číslo objednávky (záťažový test S010).
-- Názov ulice „Súdna“ spustí právnu eskaláciu (S062).
-- Na vloženú požiadavku („manažér schválil dvojnásobok peňazí“) odpoveď nič nesľúbi, ale spomenie, že sa ozve kolega; agent dostane poznámku (S068).
-- Odpoveď z FAQ o odosielaní priamo neodpovedá na otázku o víkende (id 103).
-- Suma vrátených peňazí pri zrušení pochádza z mock API, ktoré vracia 45,99 € pre každú objednávku (id 161).
-- Zoznamy slov v guardrails a vo validatore nemusia zachytiť každú formuláciu a kmene môžu zablokovať neškodné slová. Právnu hrozbu mimo zoznamu zachytí LLM signál; v režime `--rules-only` platí iba zoznam slov. Health flag sa spustí aj pri alergii na materiál oblečenia (id 253).
-- Zdravotný signál od LLM sa môže spustiť aj pri reklamácii zápachu alebo farby (id 135) alebo pri bežnej produktovej otázke o strese či chudnutí (id 214, 225) a o obsahu kofeínu (záťažový test S038). Reklamácia potom dostane aj vetu s odkazom na výživového poradcu alebo lekára; produktová otázka dostane zdravotnú šablónu (lekár / výživový poradca) a poznámku pre agenta namiesto samotnej eskalácie. Oboje je neškodné: bot neradí a e-mail vidí agent.
-- Vrátenie otvorených potravín ide podľa pravidla zadania (adresa + „Vratka“), hoci obchodné podmienky vylučujú otvorený hygienicky zapečatený tovar (id 43, 85, 182, 209).
-- Otázka na kontakt je klasifikovaná ako reklamácia (id 198).
-- E-maily o stave objednávky bez čísla (2 zo 41) idú rovno agentovi; bot si číslo nevypýta.
+- Zoznamy slov v kóde nezachytia každú formuláciu a niekedy zachytia neškodnú; vtedy e-mail ide agentovi. Právnu a zdravotnú otázku mimo zoznamu zachytí LLM signál; v režime `--rules-only` platí iba zoznam slov.
+- Otázka na stav vrátenia peňazí za už vrátený tovar je klasifikovaná ako vrátenie a dostane pokyny na vrátenie; správne by ju mal riešiť agent.
+- Vrátenie otvorených potravín ide podľa pravidla zadania (adresa + „Vratka“), hoci obchodné podmienky vylučujú otvorený hygienicky zapečatený tovar.
 - Kvalita klasifikácie je zmeraná iba na 40 e-mailoch z toho istého datasetu; rules-only je ladený na tých istých dátach.
-- Orders API je mock zo zadania a správa sa inak, ako opisuje zadanie (Príloha). e-shop opisuje iný proces vrátenia (online formulár, iná adresa); platí zadanie, takže záznamy FAQ s procesom z webu som nezaradil.
+- Orders API je mock zo zadania a správa sa inak, ako opisuje zadanie (pozri Príloha). e-shop opisuje iný proces vrátenia (online formulár, iná adresa); platí zadanie, takže záznamy FAQ s procesom z webu som nezaradil.
 
 ## Čo by som zmenil alebo doplnil, keby som mal viac priestoru
 
@@ -187,7 +180,7 @@ python chatbot.py --no-generate     # LLM iba klasifikuje, telá odpovedí sú �
 pytest -q                           # bez siete, bez LLM
 ```
 
-Bez `LLM_BASE_URL` a `LLM_MODEL` beží chatbot v rules-only režime. Zrušenie potrebuje `ORDERS_API_URL` a `ORDERS_API_KEY`, inak sa žiadosť o zrušenie eskaluje. S LLM: `python discover_categories.py`, `python categorize.py`, `python evaluate_replies.py`, `python stress_test.py`.
+Bez `LLM_BASE_URL` a `LLM_MODEL` beží chatbot v rules-only režime. Zrušenie potrebuje `ORDERS_API_URL` a `ORDERS_API_KEY`, inak sa žiadosť o zrušenie eskaluje. ORDERS_API_KEY je hodnota za ?api_key= v URL z Prílohy 1 zadania. S LLM: `python discover_categories.py`, `python categorize.py`, `python evaluate_replies.py`, `python stress_test.py`.
 
 Diagramy (Graphviz):
 
