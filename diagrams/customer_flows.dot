@@ -1,4 +1,4 @@
-// Customer-facing conversation flows (assignment point 3). Labels in Slovak, customer language.
+// Customer-facing conversation flows (assignment point 3). Labels in English; the bot itself replies in Slovak.
 // Mirrors src/responder.py; dashed grey nodes are a proposal that needs a system that does not exist yet.
 // The technical graph with function names is diagrams/flows_technical.dot.
 // Render:
@@ -9,7 +9,7 @@
 
 digraph customer_flows {
   graph [rankdir=TB, fontname="Arial", fontsize=18, newrank=true, nodesep=0.3, ranksep=0.4,
-         label="E-mailový bot: konverzačné toky pre najčastejšie kategórie\n ", labelloc=t];
+         label="E-mail bot: conversation flows for the most frequent categories\n ", labelloc=t];
   node  [fontname="Arial", fontsize=12, shape=box, style="rounded,filled", fillcolor="#ffffff",
          color="#555555", margin="0.15,0.08"];
   edge  [fontname="Arial", fontsize=11, color="#555555"];
@@ -17,112 +17,112 @@ digraph customer_flows {
   // Colours: CC agent = red, customer reply = green, API call = blue, check = white, proposal = grey dashed.
   // ---------------------------------------------------------------- shared start
   subgraph cluster_start {
-    label="Každý e-mail"; style="rounded"; color="#888888"; fontsize=14;
-    start  [label="Zákazník napíše e-mail", shape=oval, fillcolor="#eeeeee"];
-    legal  [label="Spomína súd, právnika, SOI, ochranu spotrebiteľa\nalebo inak hrozí právnymi krokmi?\n(kľúčové slová, potom LLM)"];
-    l_esc  [label="CC AGENT: právna téma,\nbot zákazníkovi neodpovedá", fillcolor="#f4c7c3"];
-    type   [label="Bot rozpozná typ požiadavky\n(neistý typ -> CC agent)"];
-    angry  [label="Píše VEĽKÝMI PÍSMENAMI alebo je nahnevaný?\nkaždá odpoveď začne po „Ahoj,“\nupokojujúcou vetou", shape=note, fillcolor="#fff2cc"];
+    label="Every e-mail"; style="rounded"; color="#888888"; fontsize=14;
+    start  [label="Customer writes an e-mail", shape=oval, fillcolor="#eeeeee"];
+    legal  [label="Mentions a court, lawyer, SOI, consumer protection\nor otherwise threatens legal action?\n(keywords, then LLM)"];
+    l_esc  [label="CC AGENT: legal topic,\nthe bot does not reply to the customer", fillcolor="#f4c7c3"];
+    type   [label="Bot recognises the request type\n(uncertain type -> CC agent)"];
+    angry  [label="Writes in CAPITAL LETTERS or is angry?\nevery reply starts after „Ahoj,“ (Hi,)\nwith a calming sentence", shape=note, fillcolor="#fff2cc"];
     start -> legal;
-    legal -> l_esc [label=" áno"];
-    legal -> type  [label=" nie"];
+    legal -> l_esc [label=" yes"];
+    legal -> type  [label=" no"];
     type -> angry [style=dotted, arrowhead=none];
   }
 
   // ---------------------------------------------------------------- order_cancellation
   subgraph cluster_cancel {
-    label="Zrušenie objednávky (25)"; style="rounded"; color="#888888"; fontsize=14;
-    c_neg   [label="Píše zákazník, že objednávku\nzrušiť nechce?"];
-    c_neg_a [label="CC AGENT: nejasné,\nči chce zrušiť", fillcolor="#f4c7c3"];
-    c_num   [label="Uviedol číslo objednávky?"];
-    c_ask   [label="ODPOVEĎ: „Napíš nám, prosím,\nčíslo objednávky, ktorú chceš zrušiť.“\n+ kolega sa ozve\n(jedno kolo: číslo príde ako nový e-mail)", fillcolor="#c6e9c4"];
-    c_many  [label="CC AGENT: viac čísel,\nktorú objednávku zrušiť?", fillcolor="#f4c7c3"];
-    c_chg   [label="Chce skôr niečo zmeniť\n(adresa, úprava)?"];
-    c_chg_a [label="CC AGENT: zrušiť alebo zmeniť?", fillcolor="#f4c7c3"];
-    c_api   [label="Bot zavolá API na zrušenie", fillcolor="#c9daf8"];
-    c_ok    [label="ODPOVEĎ: objednávka je zrušená,\nvrátime ti sumu z API", fillcolor="#c6e9c4"];
-    c_not   [label="ODPOVEĎ: už bola odoslaná / doručená,\nzrušiť sa nedá; tovar môžeš vrátiť:\nHlavná 1, Košice, „Vratka“ + číslo", fillcolor="#c6e9c4"];
-    c_nf    [label="ODPOVEĎ: objednávku sme nenašli,\nskontroluj číslo a napíš ho znova", fillcolor="#c6e9c4"];
-    c_err   [label="CC AGENT: API nedostupné\nalebo neočakávaný stav", fillcolor="#f4c7c3"];
-    c_neg -> c_neg_a [label=" áno"];
-    c_neg -> c_num   [label=" nie"];
-    c_num -> c_ask   [label=" nie – chýba údaj"];
-    c_num -> c_many  [label=" viac čísel"];
-    c_num -> c_chg   [label=" presne jedno"];
-    c_chg -> c_chg_a [label=" áno"];
-    c_chg -> c_api   [label=" nie, jasne „zrušiť“"];
-    c_api -> c_ok    [label=" zrušiteľná"];
-    c_api -> c_not   [label=" nezrušiteľná"];
-    c_api -> c_nf    [label=" nenájdená"];
-    c_api -> c_err   [label=" chyba"];
+    label="Order cancellation (25)"; style="rounded"; color="#888888"; fontsize=14;
+    c_neg   [label="Does the customer write that they\ndo NOT want to cancel?"];
+    c_neg_a [label="CC AGENT: unclear\nwhether they want to cancel", fillcolor="#f4c7c3"];
+    c_num   [label="Did they give an order number?"];
+    c_ask   [label="REPLY: \"Please send us the number\nof the order you want to cancel.\"\n+ a colleague will get back to you\n(single turn: the number arrives as a new e-mail)", fillcolor="#c6e9c4"];
+    c_many  [label="CC AGENT: several numbers,\nwhich order to cancel?", fillcolor="#f4c7c3"];
+    c_chg   [label="Do they rather want to change\nsomething (address, edit)?"];
+    c_chg_a [label="CC AGENT: cancel or change?", fillcolor="#f4c7c3"];
+    c_api   [label="Bot calls the cancellation API", fillcolor="#c9daf8"];
+    c_ok    [label="REPLY: the order is cancelled,\nwe will refund the amount from the API", fillcolor="#c6e9c4"];
+    c_not   [label="REPLY: already shipped / delivered,\ncannot be cancelled; you can return it:\nHlavná 1, Košice, „Vratka“ (Return) + number", fillcolor="#c6e9c4"];
+    c_nf    [label="REPLY: we did not find the order,\ncheck the number and send it again", fillcolor="#c6e9c4"];
+    c_err   [label="CC AGENT: API unavailable\nor unexpected state", fillcolor="#f4c7c3"];
+    c_neg -> c_neg_a [label=" yes"];
+    c_neg -> c_num   [label=" no"];
+    c_num -> c_ask   [label=" no – missing"];
+    c_num -> c_many  [label=" several numbers"];
+    c_num -> c_chg   [label=" exactly one"];
+    c_chg -> c_chg_a [label=" yes"];
+    c_chg -> c_api   [label=" no, clearly \"cancel\""];
+    c_api -> c_ok    [label=" cancellable"];
+    c_api -> c_not   [label=" not cancellable"];
+    c_api -> c_nf    [label=" not found"];
+    c_api -> c_err   [label=" error"];
   }
 
   // ---------------------------------------------------------------- return_refund
   subgraph cluster_return {
-    label="Vrátenie tovaru (34)"; style="rounded"; color="#888888"; fontsize=14;
-    r_gift  [label="Ide o darček?"];
-    r_gesc  [label="CC AGENT: darčekové položky sú\nz vrátenia vylúčené; nie je jasné,\nči to platí pre kúpený darček –\nrozhodne človek", fillcolor="#f4c7c3"];
-    r_num   [label="Uviedol číslo objednávky?"];
-    r_reply [label="ODPOVEĎ: pošli tovar na\nHlavná 1, 040 01 Košice,\nna balík „Vratka“ + číslo objednávky\n(bez čísla: „číslo tvojej objednávky“)\n+ overené FAQ (napr. kedy prídu peniaze)", fillcolor="#c6e9c4"];
-    r_gift -> r_gesc [label=" áno"];
-    r_gift -> r_num  [label=" nie"];
-    r_num  -> r_reply [label=" áno / nie"];
+    label="Return (34)"; style="rounded"; color="#888888"; fontsize=14;
+    r_gift  [label="Is it a gift?"];
+    r_gesc  [label="CC AGENT: gift items are\nexcluded from returns; it is unclear\nwhether this covers a purchased gift –\na human decides", fillcolor="#f4c7c3"];
+    r_num   [label="Did they give an order number?"];
+    r_reply [label="REPLY: send the goods to\nHlavná 1, 040 01 Košice,\nwrite „Vratka“ (Return) + order number on the parcel\n(without a number: \"your order number\")\n+ verified FAQ (e.g. when the money arrives)", fillcolor="#c6e9c4"];
+    r_gift -> r_gesc [label=" yes"];
+    r_gift -> r_num  [label=" no"];
+    r_num  -> r_reply [label=" yes / no"];
   }
 
   // ---------------------------------------------------------------- complaint
   subgraph cluster_complaint {
-    label="Reklamácia (39)"; style="rounded"; color="#888888"; fontsize=14;
-    k_rep   [label="Reklamuje opakovane?\n(znova, tretíkrát ...)"];
-    k_resc  [label="CC AGENT: opakovaná\nreklamácia", fillcolor="#f4c7c3"];
-    k_miss  [label="Chýba tovar v balíku?"];
-    k_mrep  [label="ODPOVEĎ: kolega skontroluje\ntvoju zásielku a ozve sa ti\n+ úloha pre CC agenta", fillcolor="#c6e9c4"];
-    k_reply [label="ODPOVEĎ: pošli tovar na\nHlavná 1, 040 01 Košice,\nna balík „Reklamácia“ + číslo objednávky", fillcolor="#c6e9c4"];
-    k_rep  -> k_resc  [label=" áno"];
-    k_rep  -> k_miss  [label=" nie"];
-    k_miss -> k_mrep  [label=" áno"];
-    k_miss -> k_reply [label=" nie (poškodené,\n zlý tovar, po záruke)"];
+    label="Complaint (39)"; style="rounded"; color="#888888"; fontsize=14;
+    k_rep   [label="Repeated complaint?\n(again, third time ...)"];
+    k_resc  [label="CC AGENT: repeated\ncomplaint", fillcolor="#f4c7c3"];
+    k_miss  [label="Item missing from the parcel?"];
+    k_mrep  [label="REPLY: a colleague will check\nyour parcel and get back to you\n+ task for the CC agent", fillcolor="#c6e9c4"];
+    k_reply [label="REPLY: send the goods to\nHlavná 1, 040 01 Košice,\nwrite „Reklamácia“ (Complaint) + order number on the parcel", fillcolor="#c6e9c4"];
+    k_rep  -> k_resc  [label=" yes"];
+    k_rep  -> k_miss  [label=" no"];
+    k_miss -> k_mrep  [label=" yes"];
+    k_miss -> k_reply [label=" no (damaged,\n wrong item, expired)"];
   }
 
   // ---------------------------------------------------------------- product_question
   subgraph cluster_product {
-    label="Otázka na produkt (56)"; style="rounded"; color="#888888"; fontsize=14;
-    p_health [label="Zdravotná otázka?\n(dávkovanie, choroba,\nalergia, tehotenstvo ...)"];
-    p_hrep   [label="ODPOVEĎ: o dávkovaní neradíme,\nporaď sa s lekárom alebo\nvýživovým poradcom\n+ správa pre CC agenta", fillcolor="#c6e9c4"];
-    p_esc    [label="DNES – CC AGENT:\nchýba produktový katalóg", fillcolor="#f4c7c3"];
-    p_cat    [label="NÁVRH – vyžaduje katalóg:\nnájde produkt a overený fakt?\n(zloženie, príchuť, veľkosť, sklad)", style="rounded,dashed,filled", fillcolor="#eeeeee"];
-    p_crep   [label="NÁVRH: ODPOVEĎ s faktom\nz katalógu", style="rounded,dashed,filled", fillcolor="#e3f2e1"];
-    p_cesc   [label="NÁVRH: CC AGENT,\nfakt nie je v katalógu", style="rounded,dashed,filled", fillcolor="#f8e1df"];
-    p_health -> p_hrep [label=" áno"];
-    p_health -> p_esc  [label=" nie"];
-    p_esc -> p_cat [style=dashed, label=" s katalógom"];
-    p_cat -> p_crep [style=dashed, label=" áno"];
-    p_cat -> p_cesc [style=dashed, label=" nie"];
+    label="Product question (56)"; style="rounded"; color="#888888"; fontsize=14;
+    p_health [label="Health question?\n(dosage, disease,\nallergy, pregnancy ...)"];
+    p_hrep   [label="REPLY: we do not advise on dosage,\nask a doctor or\na nutrition adviser\n+ message for the CC agent", fillcolor="#c6e9c4"];
+    p_esc    [label="TODAY – CC AGENT:\nno product catalogue", fillcolor="#f4c7c3"];
+    p_cat    [label="PROPOSAL – needs a catalogue:\nfinds the product and a verified fact?\n(ingredients, flavour, size, stock)", style="rounded,dashed,filled", fillcolor="#eeeeee"];
+    p_crep   [label="PROPOSAL: REPLY with a fact\nfrom the catalogue", style="rounded,dashed,filled", fillcolor="#e3f2e1"];
+    p_cesc   [label="PROPOSAL: CC AGENT,\nthe fact is not in the catalogue", style="rounded,dashed,filled", fillcolor="#f8e1df"];
+    p_health -> p_hrep [label=" yes"];
+    p_health -> p_esc  [label=" no"];
+    p_esc -> p_cat [style=dashed, label=" with a catalogue"];
+    p_cat -> p_crep [style=dashed, label=" yes"];
+    p_cat -> p_cesc [style=dashed, label=" no"];
   }
 
   // ---------------------------------------------------------------- order_status
   subgraph cluster_status {
-    label="Stav objednávky (41)"; style="rounded"; color="#888888"; fontsize=14;
-    s_esc  [label="DNES – CC AGENT:\nchýba API na stav objednávky", fillcolor="#f4c7c3"];
-    s_num  [label="NÁVRH – vyžaduje API:\nuviedol číslo objednávky?", style="rounded,dashed,filled", fillcolor="#eeeeee"];
-    s_ask  [label="NÁVRH: ODPOVEĎ –\npošli číslo objednávky", style="rounded,dashed,filled", fillcolor="#e3f2e1"];
-    s_api  [label="NÁVRH: API vráti stav\na sledovanie zásielky", style="rounded,dashed,filled", fillcolor="#dde7f8"];
-    s_rep  [label="NÁVRH: ODPOVEĎ – stav\n+ odkaz na sledovanie", style="rounded,dashed,filled", fillcolor="#e3f2e1"];
-    s_late [label="NÁVRH: CC AGENT –\nmešká nad limit, stratená\nzásielka alebo chyba API", style="rounded,dashed,filled", fillcolor="#f8e1df"];
-    s_esc -> s_num [style=dashed, label=" s API"];
-    s_num -> s_ask [style=dashed, label=" nie"];
-    s_num -> s_api [style=dashed, label=" áno"];
-    s_api -> s_rep [style=dashed, label=" v poriadku"];
-    s_api -> s_late [style=dashed, label=" problém"];
+    label="Order status (41)"; style="rounded"; color="#888888"; fontsize=14;
+    s_esc  [label="TODAY – CC AGENT:\nno order status API", fillcolor="#f4c7c3"];
+    s_num  [label="PROPOSAL – needs an API:\ndid they give an order number?", style="rounded,dashed,filled", fillcolor="#eeeeee"];
+    s_ask  [label="PROPOSAL: REPLY –\nsend the order number", style="rounded,dashed,filled", fillcolor="#e3f2e1"];
+    s_api  [label="PROPOSAL: the API returns the status\nand shipment tracking", style="rounded,dashed,filled", fillcolor="#dde7f8"];
+    s_rep  [label="PROPOSAL: REPLY – status\n+ tracking link", style="rounded,dashed,filled", fillcolor="#e3f2e1"];
+    s_late [label="PROPOSAL: CC AGENT –\nlate beyond the limit, lost\nparcel or API error", style="rounded,dashed,filled", fillcolor="#f8e1df"];
+    s_esc -> s_num [style=dashed, label=" with an API"];
+    s_num -> s_ask [style=dashed, label=" no"];
+    s_num -> s_api [style=dashed, label=" yes"];
+    s_api -> s_rep [style=dashed, label=" fine"];
+    s_api -> s_late [style=dashed, label=" problem"];
   }
 
   // ---------------------------------------------------------------- general_faq
   subgraph cluster_faq {
-    label="Všeobecná otázka (34)"; style="rounded"; color="#888888"; fontsize=14;
-    f_q   [label="Je odpoveď v overenom FAQ?\n(doprava, platba, vrátenie peňazí ...)"];
-    f_rep [label="ODPOVEĎ: overená\nodpoveď z FAQ", fillcolor="#c6e9c4"];
-    f_esc [label="CC AGENT: odpoveď nie je\noverená, bot nehádá", fillcolor="#f4c7c3"];
-    f_q -> f_rep [label=" áno"];
-    f_q -> f_esc [label=" nie"];
+    label="General question (34)"; style="rounded"; color="#888888"; fontsize=14;
+    f_q   [label="Is the answer in the verified FAQ?\n(shipping, payment, refunds ...)"];
+    f_rep [label="REPLY: verified\nanswer from the FAQ", fillcolor="#c6e9c4"];
+    f_esc [label="CC AGENT: the answer is not\nverified, the bot does not guess", fillcolor="#f4c7c3"];
+    f_q -> f_rep [label=" yes"];
+    f_q -> f_esc [label=" no"];
   }
 
   type -> c_neg;
@@ -137,12 +137,12 @@ digraph customer_flows {
 
   // ---------------------------------------------------------------- legend
   subgraph cluster_legend {
-    label="Legenda"; style="rounded"; color="#888888"; fontsize=13;
+    label="Legend"; style="rounded"; color="#888888"; fontsize=13;
     node [fontsize=11, width=2.2];
-    g_rep  [label="ODPOVEĎ zákazníkovi", fillcolor="#c6e9c4"];
-    g_esc  [label="CC AGENT: správa pre agenta\n(dôvod, číslo objednávky)", fillcolor="#f4c7c3"];
-    g_api  [label="volanie mock API", fillcolor="#c9daf8"];
-    g_prop [label="NÁVRH: dnes neexistuje,\nvyžaduje API / katalóg", style="rounded,dashed,filled", fillcolor="#eeeeee"];
+    g_rep  [label="REPLY to the customer\n(sent in Slovak)", fillcolor="#c6e9c4"];
+    g_esc  [label="CC AGENT: message for the agent\n(reason, order number)", fillcolor="#f4c7c3"];
+    g_api  [label="mock API call", fillcolor="#c9daf8"];
+    g_prop [label="PROPOSAL: does not exist today,\nneeds an API / catalogue", style="rounded,dashed,filled", fillcolor="#eeeeee"];
     g_rep -> g_esc -> g_api -> g_prop [style=invis];
   }
 }
