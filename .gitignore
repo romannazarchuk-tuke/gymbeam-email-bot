@@ -28,3 +28,11 @@ data/reply_eval.new*.csv
 # Local-only files
 CLAUDE.md
 data/faq_sources/
+
+# Assignment e-mails and outputs with their text (kept private)
+data/emails.csv
+data/gold_labels.csv
+data/reply_eval.csv
+data/stress_emails.csv
+data/stress_eval.csv
+emails_categorized.csv

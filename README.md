@@ -1,5 +1,7 @@
 # E-mailový bot pre e-shop
 
+> E-maily zo zadania a výstupy s ich textom (`data/*.csv`, `emails_categorized.csv`) nie sú vo verejnom repozitári. Testy, ktoré ich potrebujú, sa bez nich preskočia; `analysis.ipynb` je bez výstupov.
+
 Systém roztriedi zákaznícke e-maily do 8 kategórií a `chatbot.py` na každý e-mail vráti buď odpoveď pre zákazníka, alebo systémovú správu pre CC agenta. Zrušenie objednávky volá mock orders API zo zadania.
 
 Výstupy podľa zadania: `emails_categorized.csv`, `analysis.ipynb`, `flow_diagrams.png` / `flow_diagrams.pdf`, `chatbot.py`, tento README, `requirements.txt`.
