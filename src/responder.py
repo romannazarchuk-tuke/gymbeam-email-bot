@@ -90,7 +90,7 @@ _COLLEAGUE_RE = re.compile(r"\bkoleg")
 
 # Asking to cancel AND to change something ("ZRUŠIŤ! Zle som vyplnil adresu", id 96): never cancel.
 _CHANGE_RE = re.compile(r"\bzmen\w*|\buprav\w*|\badres\w*")
-# e-shop excludes "darčekové položky" from returns; whether a bought gift package counts is unclear (id 69).
+# The shop's website excludes "darčekové položky" from returns; whether a bought gift package counts is unclear (id 69).
 _GIFT_RE = re.compile(r"\bdarcek\w*")
 _REPEAT_RE = re.compile(r"\btretikrat\b|\buz nie je prvykrat\b|\bopakovane\b|\bznova\b")
 

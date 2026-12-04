@@ -220,8 +220,8 @@ def test_decimal_comma_and_dot_are_the_same_number():
 
 
 def test_invented_url():
-    body = GOOD["faq"][0] + " Viac nájdeš na eshop.example/vratky."
-    assert check("faq", body) == ["invented_url:eshop.example/vratky"]
+    body = GOOD["faq"][0] + " Viac nájdeš na example.sk/vratky."
+    assert check("faq", body) == ["invented_url:example.sk/vratky"]
 
 
 def test_url_from_facts_is_allowed():

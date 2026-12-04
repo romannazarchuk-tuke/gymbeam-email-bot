@@ -1,9 +1,9 @@
-# FAQ knowledge file. Customer-facing answers copied from e-shop pages or the assignment PDF.
+# FAQ knowledge file. Customer-facing answers copied from the shop's website or the assignment PDF.
 #
 # SOURCE CONFLICT: returns and complaints (checked on 2026-10-30)
 #   Assignment PDF: customers send goods to "E-shop, Hlavná 1, 040 01 Košice" and write
 #   "Vratka" (return) or "Reklamácia" (complaint) + the order number on the package.
-#   e-shop describes a different process:
+#   the shop's website describes a different process:
 #     - returns go through an online form (eshop.example/vratenie-tovaru) with free Packeta drop-off or
 #       courier pickup, and nothing needs to be written on or put into the package
 #       (https://eshop.example/content/najcastejsie-otazky);
